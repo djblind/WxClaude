@@ -31,6 +31,7 @@ invalid values fall back to their default; unknown keys are ignored.
 | `relay_idle_minutes` | The relay of the key (transmission *Relayed*) stops after that many minutes without a request, 1 to 120. No interface: set in the file, read when WxClaude starts | `10` |
 | `relay_timeout_seconds` | How long the relay waits for the provider, 30 to 3600. No interface: set in the file, read when WxClaude starts | `600` |
 | `key_transmission` | How the key of a provider other than Claude reaches the CLI, choice *API key transmission* of the page Providers: `masked` (the tools of Claude do not see it, the CLI forces the manual permission mode), `shared` or `relayed` (a local relay holds the key). A file from before it has the yes or no `scrub_credentials`, read as `masked` or `shared` | `masked` |
+| `incognito_conversations` | Each new conversation is incognito: no auto memory for Claude, erased once left; see `interface.md`, "Incognito conversations" | `false` |
 | `conversation_counter` | Number proposed in `Conversation x` | `1` |
 
 What is remembered about conversations is not in this file but in the file of each workspace
@@ -94,7 +95,8 @@ path of the workspace (16 hexadecimal characters). The file holds:
   "max_turns": 0,
   "alternative_agent": {"provider": "deepseek", "model": "deepseek-chat", "effort": "low", "permission_mode": "manual"},
   "conversations": {
-    "<uuid>": {"agent": {"provider": "claude", "model": "opus", "effort": "high", "permission_mode": "plan"}}
+    "<uuid>": {"agent": {"provider": "claude", "model": "opus", "effort": "high", "permission_mode": "plan"}},
+    "<uuid of an incognito one>": {"agent": {"...": "..."}, "incognito": true}
   },
   "trusted": false,
   "approval_asked": true,
@@ -108,7 +110,9 @@ path of the workspace (16 hexadecimal characters). The file holds:
 approve it was answered; `max_turns`, the limit of turns of a message (0 or absent: none). `watch` holds, for each file that can change what the CLI does, whether it is
 watched and the SHA-256 of the content approved; the copy of that content, with its secrets hidden, is
 in `workspaces/<hash>.watch/<hash of the path>-<name>.bak`. No `watch` entry means that nothing was
-approved yet. `alternative_agent` is the alternative agent of the workspace, used for all its
+approved yet. `incognito` (written only when true) marks an incognito conversation, erased once it
+is left; it is forgotten once its files are erased (`interface.md`, "Incognito conversations").
+`alternative_agent` is the alternative agent of the workspace, used for all its
 conversations and changed only in the tab *Alternative agent* of the Workspace settings. When a
 workspace is opened and the field lacks (a new workspace, or a file of an older version), each missing
 field is taken from the `alternative_agent` of `settings.json`, and where that one leaves it out ("same as

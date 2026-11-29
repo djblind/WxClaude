@@ -62,6 +62,7 @@ class RunRequestBuilder:
             provider=provider,
             max_turns=self._max_turns,
             subagents=SUBAGENTS if self._settings.wxclaude_subagents else {},
+            incognito=self._links.incognito(),
         )
 
     def mode_sent(self, agent: Agent) -> str:

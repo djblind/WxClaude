@@ -15,7 +15,9 @@ pytestmark = pytest.mark.unit
 AGENT = Agent(model="haiku", effort="low", permission_mode="acceptEdits")
 
 
-def builder_for(workspace: Path | None, files: FakeClaudeFiles) -> RunRequestBuilder:
+def builder_for(
+    workspace: Path | None, files: FakeClaudeFiles, *, incognito: bool = False
+) -> RunRequestBuilder:
     shared = Shared(Settings.load(None), UsageTracker(), files, None, None, None)
     links = RunLinks(
         workspace=lambda: workspace,
@@ -24,8 +26,17 @@ def builder_for(workspace: Path | None, files: FakeClaudeFiles) -> RunRequestBui
         fork_from=lambda: "",
         is_closing=lambda: False,
         state_changed=lambda: None,
+        incognito=lambda: incognito,
     )
     return RunRequestBuilder(shared, links)
+
+
+def test_the_request_says_whether_the_conversation_is_incognito(tmp_path: Path) -> None:
+    plain = builder_for(tmp_path, FakeClaudeFiles()).build("hello", AGENT)
+    incognito = builder_for(tmp_path, FakeClaudeFiles(), incognito=True).build("hello", AGENT)
+    assert plain is not None
+    assert incognito is not None
+    assert (plain.incognito, incognito.incognito) == (False, True)
 
 
 def test_no_workspace_gives_no_request() -> None:

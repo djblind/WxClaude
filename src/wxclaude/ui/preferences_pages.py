@@ -219,9 +219,18 @@ class WorkspacePage(PreferencesPage):
             self, label=_("Change the tools only in the &local file, which is not versioned")
         )
         self.local_tools_only.SetValue(settings.local_tools_only)
+        self.incognito = wx.CheckBox(
+            self,
+            label=_(
+                "Each new conversation is &incognito: Claude has no memory in it, and it is "
+                "erased once you leave it"
+            ),
+        )
+        self.incognito.SetValue(settings.incognito_conversations)
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(self.hide_system_messages, 0, wx.ALL, 6)
         sizer.Add(self.local_tools_only, 0, wx.ALL, 6)
+        sizer.Add(self.incognito, 0, wx.ALL, 6)
         self._add_long_conversation(sizer, settings)
         self.SetSizer(sizer)
         self._update_threshold()
@@ -274,6 +283,7 @@ class WorkspacePage(PreferencesPage):
     def apply(self, settings: Settings) -> None:
         settings.hide_system_messages = self.hide_system_messages.GetValue()
         settings.local_tools_only = self.local_tools_only.GetValue()
+        settings.incognito_conversations = self.incognito.GetValue()
         settings.long_conversation = long_conversation.CHOICES[self.long_choice.GetSelection()]
         settings.long_conversation_thousands = self.threshold.GetValue()
         settings.fresh_start = handoff.CHOICES[self.fresh_choice.GetSelection()]

@@ -38,6 +38,7 @@ _FLAG_KEYS = (
     "claude_auto_search",
     "refuse_plan_mode_exit",
     "wxclaude_subagents",
+    "incognito_conversations",
 )
 _TEXT_KEYS = ("claude_path", "last_workspace")
 SUPPORTED_LANGUAGES = ("fr", "en")
@@ -118,6 +119,7 @@ class Settings:
     long_conversation_thousands: int = DEFAULT_THRESHOLD_THOUSANDS
     fresh_start: str = FRESH_START_DEFAULT  # after a pause: ask, always or never
     wxclaude_subagents: bool = True  # give Claude the subagents lecteur and executant
+    incognito_conversations: bool = False  # each new conversation is incognito
     last_workspace: str = ""
     conversation_counter: int = 1  # the number of the next "Conversation x" proposed
     store: Path | None = None
@@ -307,6 +309,7 @@ class Settings:
             "long_conversation_thousands": self.long_conversation_thousands,
             "fresh_start": self.fresh_start,
             "wxclaude_subagents": self.wxclaude_subagents,
+            "incognito_conversations": self.incognito_conversations,
             "last_workspace": self.last_workspace,
             "conversation_counter": self.conversation_counter,
         }

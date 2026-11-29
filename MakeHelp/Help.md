@@ -67,6 +67,17 @@ A conversation always belongs to a workspace. Opening a workspace loads its reme
 - Conversation > Modify the agent changes the agent of the current conversation.
 Changing the model loses the prompt cache of the conversation. Changing the effort or the permission mode does not.
 
+#### Incognito conversations
+
+Check Preferences > Workspace > Each new conversation is incognito so that every new conversation is. A branch of an incognito conversation is incognito too. In an incognito conversation:
+
+- the title of the window says "(incognito)" after its name;
+- Claude has no memory: it neither reads its notes on you nor writes new ones;
+- while it is open, Claude remembers everything you said to each other;
+- as soon as you leave it (another conversation, another workspace, closing WxClaude), what Claude Code keeps of it is erased for good, without the Recycle Bin. It is no longer in the list of conversations.
+
+As with the incognito chats of claude.ai, what Anthropic keeps on its side follows the privacy settings of your account, not WxClaude. So that your conversations do not train the models, turn off model improvement in the privacy settings of claude.ai.
+
 #### Long conversation
 
 Claude reads the whole conversation again at every message. The longer it is, the more each message uses your quota, even a short question. A first message already reads about 50,000 tokens: the instructions and the tools of Claude Code.

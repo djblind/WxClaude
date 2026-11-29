@@ -195,6 +195,8 @@ class MainWindow(wx.Frame):
                 stats=lambda: self._workspaces.stats,
                 is_closing=lambda: self._closing,
                 state_changed=lambda: self._refresh_enabled(),
+                incognito=lambda: self._conversations.incognito,
+                finished=lambda: self._conversations.erase_left(),
             ),
         )
         self._claude_check = ClaudeCheck(
@@ -245,6 +247,7 @@ class MainWindow(wx.Frame):
                 start=lambda text, agent: self._run.start(text, agent),
                 entered=lambda name: self._feedback.note_conversation(name),
                 remote=lambda: self._remote is not None,
+                answering=lambda: self._run.answering_conversation,
             ),
         )
 
@@ -451,6 +454,7 @@ class MainWindow(wx.Frame):
         self.gauge_watch.stop()
         self._follow.close()
         self._run.stop()
+        self._conversations.erase_at_exit()  # the incognito conversations do not outlive it
         if self._remote is not None:
             self._remote.stop()  # the pipe is freed
         self._relay.stop()  # the port is closed and the tokens are forgotten

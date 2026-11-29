@@ -49,6 +49,43 @@ def test_a_session_and_its_tasks_are_read_from_the_configuration(
     assert [task.subject for task in files.load_tasks(SESSION).tasks] == ["Alpha"]
 
 
+def test_erasing_a_session_deletes_its_files_and_its_plans(
+    claude_config: Path, tmp_path: Path
+) -> None:
+    project = claude_config / "projects" / "folder"
+    project.mkdir(parents=True)
+    plan = claude_config / "plans" / "plan.md"
+    plan.parent.mkdir()
+    plan.write_text("# Plan", encoding="utf-8")
+    write = {
+        "type": "tool_use",
+        "id": "t1",
+        "name": "Write",
+        "input": {"file_path": str(plan), "content": "# Plan"},
+    }
+    entry = {
+        "type": "assistant",
+        "cwd": str(tmp_path),
+        "uuid": "u",
+        "timestamp": "2026-10-23T10:00:00+00:00",
+        "message": {
+            "id": "m1",
+            "role": "assistant",
+            "model": "claude-haiku-5-5",
+            "content": [{"type": "text", "text": "Plan written"}, write],
+        },
+    }
+    (project / f"{SESSION}.jsonl").write_text(json.dumps(entry), encoding="utf-8")
+    (claude_config / "tasks" / SESSION).mkdir(parents=True)
+    other = claude_config / "tasks" / "d278c1fc-1d73-4c16-a899-5bdb1831fe5d"
+    other.mkdir()
+    assert DiskClaudeFiles().erase_session(SESSION) == []
+    assert not (project / f"{SESSION}.jsonl").exists()
+    assert not (claude_config / "tasks" / SESSION).exists()
+    assert not plan.exists()
+    assert other.exists()  # another conversation is not touched
+
+
 def test_always_allow_writes_the_personal_settings_file(tmp_path: Path) -> None:
     DiskClaudeFiles().allow_always(tmp_path, "Bash(touch x)")
     local = json.loads((tmp_path / ".claude" / "settings.local.json").read_text(encoding="utf-8"))

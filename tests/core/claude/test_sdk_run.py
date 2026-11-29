@@ -123,6 +123,12 @@ def test_the_name_of_the_caller_is_left_to_the_sdk(tmp_path: Path) -> None:
     assert "CLAUDE_CODE_ENTRYPOINT" not in options.env
 
 
+def test_an_incognito_conversation_turns_the_auto_memory_off(tmp_path: Path) -> None:
+    assert "autoMemoryEnabled" not in json.loads(_options(_request(tmp_path)).settings or "{}")
+    settings = json.loads(_options(_request(tmp_path, incognito=True)).settings or "{}")
+    assert settings["autoMemoryEnabled"] is False
+
+
 def test_a_restricted_folder_reads_only_the_settings_of_the_user(tmp_path: Path) -> None:
     agent = Agent(model="claude-haiku-5-5", effort="low", permission_mode="auto", provider="api")
     options = _options(_request(tmp_path, restricted=True, agent=agent))

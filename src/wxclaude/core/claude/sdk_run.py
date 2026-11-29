@@ -28,6 +28,7 @@ from wxclaude.core.claude.inline_settings import merge_settings
 from wxclaude.core.claude.launch import (
     ProviderLaunch,
     blanked_variables,
+    incognito_settings,
     provider_environment,
     provider_settings,
     replaced_system_prompt,
@@ -87,7 +88,7 @@ def sdk_options(
     agent, launch = request.agent, request.provider
     if not (agent.model and agent.effort and agent.permission_mode):
         raise RunnerError("The agent must have a model, an effort and a permission mode.")
-    parts = [provider_settings(launch)]
+    parts = [provider_settings(launch), incognito_settings(incognito=request.incognito)]
     if request.restricted:
         parts.append(restricted_settings(request.cwd))
     settings = merge_settings(*parts)

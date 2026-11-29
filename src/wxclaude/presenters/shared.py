@@ -40,6 +40,7 @@ class ConversationState:
     name: str = ""
     fork_from: str = ""  # the conversation a branch comes from, until its first message
     branch_count: int = 0  # branches made from the current conversation
+    incognito: bool = False  # erased once the user leaves it (``presenters/incognito.py``)
 
 
 def read_session(

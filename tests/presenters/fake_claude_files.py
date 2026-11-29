@@ -41,6 +41,8 @@ class FakeClaudeFiles:
     rename_restricted: list[bool] = field(default_factory=list)  # restricted, for each rename
     tasks_error: str = ""  # when set, reading the tasks fails with this message
     plans_error: str = ""  # when set, reading the plans fails with this message
+    erased: list[str] = field(default_factory=list)  # the conversations erased for good
+    erase_refused: set[str] = field(default_factory=set)  # conversations whose erasing fails
 
     def add_session(
         self,
@@ -77,6 +79,16 @@ class FakeClaudeFiles:
     def session_paths(self, conversation_id: str) -> list[Path]:
         path = Path(f"{conversation_id}.jsonl")
         return [path, Path(conversation_id)] if path in self.contents else []
+
+    def erase_session(self, conversation_id: str) -> list[Path]:
+        if conversation_id in self.erase_refused:
+            return [Path(f"{conversation_id}.jsonl")]
+        self.erased.append(conversation_id)
+        path = Path(f"{conversation_id}.jsonl")
+        self.contents.pop(path, None)
+        for infos in self.sessions.values():
+            infos[:] = [info for info in infos if info.id != conversation_id]
+        return []
 
     def load_tasks(self, conversation_id: str) -> TaskList:
         if self.tasks_error:

@@ -6,6 +6,11 @@ Every version of WxClaude and what changed in it, newest first. The rules for ve
 
 ## Unreleased
 
+- Added: incognito conversations, chosen in the Preferences, page Workspace (*Each new conversation
+  is incognito*). Claude has no memory in them (it neither reads nor writes its notes on you), and
+  what Claude Code keeps of one is erased for good, without the Recycle Bin, once you leave it:
+  another conversation, another workspace, or closing WxClaude. The title says *(incognito)*. What
+  Anthropic keeps on its side still follows the privacy settings of your account.
 - Added: in the form of a provider, *WxClaude's instructions instead of Claude Code's*. A local
   model then gets instructions written by WxClaude in place of those of Claude Code, which it read
   word for word and which made it refuse ordinary work (reading the memory of a game, patching a

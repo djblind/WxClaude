@@ -2283,3 +2283,18 @@ msgstr "Journaux (*.log;*.txt)|*.log;*.txt|Tous les fichiers (*.*)|*.*"
 
 msgid "{file}: {line}"
 msgstr "{file} : {line}"
+
+msgid "Incognito conversation \"{name}\" erased."
+msgstr "Conversation incognito « {name} » effacée."
+
+msgid "An incognito conversation could not be erased completely. WxClaude will try again later."
+msgstr "Une conversation incognito n'a pas pu être effacée complètement. WxClaude réessaiera plus tard."
+
+msgid "{name} (incognito)"
+msgstr "{name} (incognito)"
+
+msgid "Erase the incognito conversation \"{name}\" for good?"
+msgstr "Effacer définitivement la conversation incognito « {name} » ?"
+
+msgid "Each new conversation is &incognito: Claude has no memory in it, and it is erased once you leave it"
+msgstr "Chaque nouvelle conversation est &incognito : Claude n'y a pas de mémoire, et elle est effacée quand vous la quittez"

@@ -65,6 +65,15 @@ def test_the_arguments_of_a_new_and_of_a_resumed_conversation(tmp_path: Path) ->
     assert build_arguments(_request(tmp_path, resume=True), StdioChannel())[-2] == "--resume"
 
 
+def test_an_incognito_conversation_turns_the_auto_memory_off(tmp_path: Path) -> None:
+    plain = build_arguments(_request(tmp_path), StdioChannel())
+    assert "autoMemoryEnabled" not in " ".join(plain)
+    request = RunRequest("Hello", AGENT, "s", False, tmp_path, incognito=True)
+    arguments = build_arguments(request, StdioChannel())
+    settings = json.loads(arguments[arguments.index("--settings") + 1])
+    assert settings["autoMemoryEnabled"] is False
+
+
 def test_an_incomplete_agent_is_refused(tmp_path: Path) -> None:
     with pytest.raises(RunnerError):
         build_arguments(_request(tmp_path, agent=Agent(model="haiku")), StdioChannel())

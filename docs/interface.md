@@ -441,7 +441,33 @@ by default), then moves to the Recycle Bin of Windows what Claude Code keeps of 
 the folder beside it, its file history, its tasks). The announcement `Conversation "<name>" moved
 to the Recycle Bin.` follows, and the most recent conversation of the workspace is selected, else
 the workspace is left without any. It is refused while Claude answers. If a file cannot be moved,
-an error says so and the conversation stays.
+an error says so and the conversation stays. An incognito conversation (below) is asked `Erase the
+incognito conversation "<name>" for good?` instead, is erased without the Recycle Bin, and the
+announcement is `Incognito conversation "<name>" erased.`
+
+## Incognito conversations
+
+With *Each new conversation is incognito* (Preferences, page Workspace, unchecked by default) a new
+conversation is incognito; so is a branch or a fresh start of an incognito conversation, whatever
+the Preferences. A conversation shown again keeps what it was: the workspace file remembers it
+(`settings.md`). An incognito conversation:
+
+- is said in the title: `<name> (incognito) - <workspace> - WxClaude`;
+- gives Claude no auto memory: its messages are sent with `autoMemoryEnabled` off in the inline
+  settings, so Claude neither reads nor writes the `memory` folder of the project (`claude-cli.md`);
+- is erased for good (what Claude Code keeps of it, the folder of its session environment and the
+  plans it wrote; no Recycle Bin) once it is left: another conversation becomes the current one,
+  another workspace is opened, or WxClaude closes. The conversation Claude is answering is erased
+  once its message ends; the one a branch comes from stays while the branch is the current one.
+  Erasing it is quiet; if a file cannot be deleted an error says so, the conversation stays
+  remembered and is erased at the next occasion, at the latest when the workspace is opened again.
+  A conversation left by a WxClaude that stopped before erasing it is erased the same way.
+
+It is close to the incognito chats of claude.ai, which Claude Code has no option for: what the
+servers of Anthropic keep (and whether it trains the models) follows the privacy settings of the
+account, not WxClaude. The statistics of the workspace still count its messages. A fresh start
+names the session file of the old conversation, which is erased as soon as the new one becomes the
+current one: Claude only has the exchanges given in the message.
 
 ## Names of conversations
 
@@ -532,7 +558,8 @@ Claude are then offered. A provider that was deleted shows as Claude. See `provi
   was typed, the key included.
 - **Workspace**: hide the system messages (checked by default): the noise the CLI writes in
   a session, such as the answer "No response requested.", the summary of a compaction or the end of a background task (`<task-notification>`, written by the CLI as a prompt), is not displayed; change the tools only
-  in the local file, which is not versioned (unchecked by default, see Workspace settings); *Long
+  in the local file, which is not versioned (unchecked by default, see Workspace settings); *Each
+  new conversation is incognito* (unchecked by default, see "Incognito conversations"); *Long
   conversation* (*Do nothing*, *Warn me*, the default, *Compact it automatically*) and its *Threshold,
   in thousands of tokens* (20 to 1000, default 100; greyed with *Do nothing*), see "Long conversation".
 - **Agent**: list of the two agents, their fields (the provider first), the check box *Refuse the requests of Claude to

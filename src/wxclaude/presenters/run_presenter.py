@@ -126,6 +126,8 @@ class RunLinks:
     is_closing: Callable[[], bool]
     state_changed: Callable[[], None]
     stats: Callable[[], WorkspaceStats | None] = lambda: None  # the statistics of the workspace
+    incognito: Callable[[], bool] = lambda: False  # is the conversation incognito?
+    finished: Callable[[], None] = lambda: None  # a message has ended (its files are let go)
 
 
 def _credit_provider(launch: ProviderLaunch | None) -> str:
@@ -205,6 +207,12 @@ class RunPresenter:
     def answering(self) -> bool:
         """True while a message is answered (not while the gauges are read)."""
         return self._busy
+
+    @property
+    def answering_conversation(self) -> str:
+        """The conversation whose message is being answered ('' when none): the CLI writes its
+        files."""
+        return self._turn_conversation if self._busy else ""
 
     @property
     def refreshing(self) -> bool:
@@ -397,6 +405,7 @@ class RunPresenter:
         self._turn_result = None
         self._refused = None
         self._reconcile_with_session_file()
+        self._links.finished()
         if outcome.outcome is Outcome.DONE:
             self._say(Announce.CLAUDE_DONE)
         elif outcome.outcome is Outcome.INTERRUPTED:

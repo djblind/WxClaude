@@ -35,6 +35,7 @@ from wxclaude.core.claude.events import (
 from wxclaude.core.claude.inline_settings import settings_arguments
 from wxclaude.core.claude.launch import (
     ProviderLaunch,
+    incognito_settings,
     provider_environment,
     provider_settings,
     replaced_system_prompt,
@@ -87,6 +88,8 @@ class RunRequest:
     one, or with Claude, the CLI is launched as it always was.
     ``max_turns`` limits the turns of the message (``--max-turns``); 0 is no limit.
     ``subagents`` are the subagents WxClaude gives Claude (``core/claude/subagents.py``).
+    ``incognito``: the conversation is incognito, Claude neither reads nor writes its auto memory
+    (``launch.incognito_settings``).
     """
 
     prompt: str
@@ -100,6 +103,7 @@ class RunRequest:
     provider: ProviderLaunch | None = None
     max_turns: int = 0
     subagents: dict[str, dict[str, object]] = field(default_factory=dict)
+    incognito: bool = False
 
 
 def build_arguments(request: RunRequest, channel: PermissionChannel) -> list[str]:
@@ -112,7 +116,11 @@ def build_arguments(request: RunRequest, channel: PermissionChannel) -> list[str
     agent = request.agent
     if not (agent.model and agent.effort and agent.permission_mode):
         raise RunnerError("The agent must have a model, an effort and a permission mode.")
-    parts = [channel.settings(), provider_settings(request.provider, agent.model or "")]
+    parts = [
+        channel.settings(),
+        provider_settings(request.provider, agent.model or ""),
+        incognito_settings(incognito=request.incognito),
+    ]
     if request.restricted:
         parts.append(restricted_settings(request.cwd))
     mode = (

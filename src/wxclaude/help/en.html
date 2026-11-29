@@ -59,6 +59,15 @@ To go back to normal operation, you only have to approve the folder in the works
 <li>Conversation &gt; Modify the agent changes the agent of the current conversation.
 Changing the model loses the prompt cache of the conversation. Changing the effort or the permission mode does not.</li>
 </ul>
+<h4>Incognito conversations</h4>
+<p>Check Preferences &gt; Workspace &gt; Each new conversation is incognito so that every new conversation is. A branch of an incognito conversation is incognito too. In an incognito conversation:</p>
+<ul>
+<li>the title of the window says &quot;(incognito)&quot; after its name;</li>
+<li>Claude has no memory: it neither reads its notes on you nor writes new ones;</li>
+<li>while it is open, Claude remembers everything you said to each other;</li>
+<li>as soon as you leave it (another conversation, another workspace, closing WxClaude), what Claude Code keeps of it is erased for good, without the Recycle Bin. It is no longer in the list of conversations.</li>
+</ul>
+<p>As with the incognito chats of claude.ai, what Anthropic keeps on its side follows the privacy settings of your account, not WxClaude. So that your conversations do not train the models, turn off model improvement in the privacy settings of claude.ai.</p>
 <h4>Long conversation</h4>
 <p>Claude reads the whole conversation again at every message. The longer it is, the more each message uses your quota, even a short question. A first message already reads about 50,000 tokens: the instructions and the tools of Claude Code.</p>
 <p>WxClaude measures the size of the conversation after each answer. The Statistics dialog gives it. When it goes over a threshold, WxClaude does what the setting Preferences &gt; Workspace &gt; Long conversation says:</p>

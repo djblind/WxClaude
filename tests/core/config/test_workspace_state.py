@@ -33,6 +33,26 @@ def test_round_trip(tmp_path: Path) -> None:
     assert loaded.warning == ""
 
 
+def test_an_incognito_conversation_round_trips_and_stays_incognito(tmp_path: Path) -> None:
+    work = tmp_path / "work"
+    secret, plain = new_conversation_id(), new_conversation_id()
+    state = WorkspaceState.load(work, tmp_path / "workspaces")
+    state.remember(secret, Agent(), incognito=True)
+    state.remember(plain, Agent())
+    state.remember(secret, Agent(model="opus"))  # shown again: it stays incognito
+    state.save()
+    assert state.store is not None
+    written = json.loads(state.store.read_text(encoding="utf-8"))["conversations"]
+    assert "incognito" not in written[plain]  # only said when it is
+    loaded = WorkspaceState.load(work, tmp_path / "workspaces")
+    assert loaded.incognito_ids() == [secret]
+    assert loaded.is_incognito(secret)
+    assert not loaded.is_incognito(plain)
+    loaded.forget(secret)
+    assert list(loaded.conversations) == [plain]
+    assert loaded.current_conversation == ""
+
+
 def test_without_a_directory_the_state_stays_in_memory(tmp_path: Path) -> None:
     state = WorkspaceState.load(tmp_path, None)
     state.remember(new_conversation_id(), Agent())

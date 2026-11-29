@@ -83,6 +83,12 @@ def provider_settings(launch: ProviderLaunch | None, model: str = "") -> dict[st
     return {"env": env}
 
 
+def incognito_settings(*, incognito: bool) -> dict[str, object]:
+    """The inline settings of a message of an incognito conversation: Claude neither reads nor
+    writes its auto memory (``autoMemoryEnabled``, CLI 2.1.321). None for another conversation."""
+    return {"autoMemoryEnabled": False} if incognito else {}
+
+
 def provider_environment(
     launch: ProviderLaunch | None, inherited: Mapping[str, str] | None = None
 ) -> dict[str, str] | None:

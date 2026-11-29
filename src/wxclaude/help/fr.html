@@ -59,6 +59,15 @@ Pour retrouver un fonctionnement normal, il suffira d'approuver le dossier dans 
 <li>Conversation &gt; Modifier l'agent change l'agent de la conversation courante.
 Changer de modèle fait perdre le cache de l'invite de la conversation. Changer l'effort ou le mode de permission ne le fait pas.</li>
 </ul>
+<h4>Conversations incognito</h4>
+<p>Cochez Préférences &gt; Espace de travail &gt; Chaque nouvelle conversation est incognito pour que chaque nouvelle conversation le soit. Une branche d'une conversation incognito l'est aussi. Dans une conversation incognito :</p>
+<ul>
+<li>le titre de la fenêtre dit « (incognito) » après son nom ;</li>
+<li>Claude n'a pas de mémoire : il ne lit pas ses notes sur vous et n'en écrit pas de nouvelles ;</li>
+<li>tant qu'elle est ouverte, Claude se souvient de tout ce que vous vous êtes dit ;</li>
+<li>dès que vous la quittez (autre conversation, autre espace de travail, fermeture de WxClaude), ce que Claude Code en garde est effacé définitivement, sans passer par la Corbeille. Elle ne figure plus dans la liste des conversations.</li>
+</ul>
+<p>Comme pour les conversations incognito de claude.ai, ce qu'Anthropic garde de son côté dépend des réglages de confidentialité de votre compte, pas de WxClaude. Pour que vos conversations ne servent pas à entraîner les modèles, désactivez l'amélioration du modèle dans les paramètres de confidentialité de claude.ai.</p>
 <h4>Conversation longue</h4>
 <p>Claude relit toute la conversation à chaque message. Plus elle est longue, plus chaque message consomme votre quota, même une petite question. Un premier message relit déjà environ 50 000 tokens : les consignes et les outils de Claude Code.</p>
 <p>WxClaude mesure la taille de la conversation après chaque réponse. La boîte Statistiques la donne. Quand elle dépasse un seuil, WxClaude agit selon le réglage Préférences &gt; Espace de travail &gt; Conversation longue :</p>

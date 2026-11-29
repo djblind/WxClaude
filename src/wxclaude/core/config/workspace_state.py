@@ -18,9 +18,11 @@ from wxclaude.core.config.settings import workspace_key
 
 @dataclass(slots=True)
 class ConversationRecord:
-    """The main agent of a conversation (never the alternative agent)."""
+    """The main agent of a conversation (never the alternative agent), and whether the conversation
+    is incognito: erased once the user leaves it (``core/conversation/incognito.py``)."""
 
     agent: Agent
+    incognito: bool = False
 
 
 @dataclass(slots=True)
@@ -38,6 +40,14 @@ def state_file_name(workspace: Path) -> str:
     """The file name for ``workspace``: a 64-bit hash of its lower-case path."""
     digest = hashlib.blake2b(workspace_key(workspace).encode("utf-8"), digest_size=8)
     return f"{digest.hexdigest()}.json"
+
+
+def _record_data(record: ConversationRecord) -> dict[str, object]:
+    """How a conversation is written; ``incognito`` only when it is."""
+    data: dict[str, object] = {"agent": record.agent.to_dict()}
+    if record.incognito:
+        data["incognito"] = True
+    return data
 
 
 def _read_watch(value: object) -> dict[str, WatchRecord]:
@@ -99,7 +109,7 @@ class WorkspaceState:
             for key, value in records.items():
                 if isinstance(value, dict):
                     state.conversations[key] = ConversationRecord(
-                        Agent.from_dict(value.get("agent"))
+                        Agent.from_dict(value.get("agent")), value.get("incognito") is True
                     )
         state.trusted = data.get("trusted") is True
         state.approval_asked = data.get("approval_asked") is True
@@ -118,7 +128,7 @@ class WorkspaceState:
             "workspace": str(self.workspace),
             "current_conversation": self.current_conversation,
             "conversations": {
-                key: {"agent": record.agent.to_dict()} for key, record in self.conversations.items()
+                key: _record_data(record) for key, record in self.conversations.items()
             },
             "trusted": self.trusted,
             "approval_asked": self.approval_asked,
@@ -140,10 +150,28 @@ class WorkspaceState:
         """
         self.alternative_agent = self.alternative_agent.over(preferences).over(conversation)
 
-    def remember(self, conversation_id: str, agent: Agent) -> None:
-        """Remember the main agent of a conversation, and that it is the current one."""
+    def remember(self, conversation_id: str, agent: Agent, *, incognito: bool = False) -> None:
+        """Remember the main agent of a conversation, and that it is the current one. A
+        conversation stays incognito once it is: ``incognito`` can only make it so."""
+        known = self.conversations.get(conversation_id)
+        incognito = incognito or (known is not None and known.incognito)
         self.current_conversation = conversation_id
-        self.conversations[conversation_id] = ConversationRecord(agent)
+        self.conversations[conversation_id] = ConversationRecord(agent, incognito)
+
+    def is_incognito(self, conversation_id: str) -> bool:
+        """Is ``conversation_id`` an incognito conversation of this workspace?"""
+        record = self.conversations.get(conversation_id)
+        return record is not None and record.incognito
+
+    def incognito_ids(self) -> list[str]:
+        """The incognito conversations of the workspace."""
+        return [key for key, record in self.conversations.items() if record.incognito]
+
+    def forget(self, conversation_id: str) -> None:
+        """Drop what is remembered of ``conversation_id`` (its files were erased)."""
+        self.conversations.pop(conversation_id, None)
+        if self.current_conversation == conversation_id:
+            self.current_conversation = ""
 
     def forget_missing(self, existing_ids: set[str]) -> None:
         """Drop the conversations whose session file no longer exists."""

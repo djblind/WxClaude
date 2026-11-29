@@ -18,6 +18,7 @@ from wxclaude.core.claude.plans import Plan
 from wxclaude.core.claude.runner import ClaudeRunner
 from wxclaude.core.claude.session_reader import Session
 from wxclaude.core.claude.tasks import TaskList
+from wxclaude.core.errors import PlanReadError
 
 
 class ClaudeFiles(Protocol):
@@ -38,6 +39,11 @@ class ClaudeFiles(Protocol):
     def session_paths(self, conversation_id: str) -> list[Path]:
         """The files and folders Claude Code keeps for a conversation (what deleting it removes);
         empty if it has no history yet."""
+        ...
+
+    def erase_session(self, conversation_id: str) -> list[Path]:
+        """Delete for good what Claude Code keeps of a conversation, and the plans it wrote (an
+        incognito conversation); the paths that could not be deleted."""
         ...
 
     def load_tasks(self, conversation_id: str) -> TaskList:
@@ -87,6 +93,14 @@ class DiskClaudeFiles:
 
     def session_paths(self, conversation_id: str) -> list[Path]:
         return claude_projects.session_paths(conversation_id)
+
+    def erase_session(self, conversation_id: str) -> list[Path]:
+        try:  # the plans are named in the session file: read before it goes
+            written = [plan.path for plan in plans.load_plans(conversation_id) if plan.in_file]
+        except PlanReadError:
+            written = []  # an unreadable session names no plan; the session itself still goes
+        paths = claude_projects.session_paths(conversation_id)
+        return claude_projects.erase_paths([*written, *paths])
 
     def load_tasks(self, conversation_id: str) -> TaskList:
         return tasks.load_tasks(conversation_id)

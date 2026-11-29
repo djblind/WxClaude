@@ -8,6 +8,7 @@ import pytest
 from wxclaude.core.claude.claude_projects import (
     SessionInfo,
     choose_conversation,
+    erase_paths,
     find_session_file,
     list_projects,
     list_sessions,
@@ -156,7 +157,20 @@ def test_the_files_of_a_session_are_its_transcript_its_folder_its_history_and_it
     assert session_paths(identifier, tmp_path) == [transcript, beside, history]
     tasks.mkdir(parents=True)
     assert session_paths(identifier, tmp_path)[-1] == tasks
+    environment = tmp_path / "session-env" / identifier
+    environment.mkdir(parents=True)
+    assert session_paths(identifier, tmp_path)[-1] == environment
     assert session_paths(new_conversation_id(), tmp_path) == []  # no history yet
+
+
+def test_erasing_deletes_files_and_folders_for_good(tmp_path: Path) -> None:
+    folder = tmp_path / "folder"
+    (folder / "inside").mkdir(parents=True)
+    (folder / "inside" / "a.txt").write_text("a", encoding="utf-8")
+    file = tmp_path / "b.jsonl"
+    file.write_text("b", encoding="utf-8")
+    assert erase_paths([file, folder, tmp_path / "already gone"]) == []
+    assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize("identifier", ["", "..", "not-an-id"])

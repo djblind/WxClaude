@@ -7,6 +7,7 @@ the ``cwd`` field of the session files it contains.
 
 import json
 import os
+import shutil
 from collections import deque
 from dataclasses import dataclass
 from datetime import datetime
@@ -122,18 +123,38 @@ def find_session_file(session_id: str, projects_dir: Path | None = None) -> Path
 
 def session_paths(session_id: str, config_dir: Path | None = None) -> list[Path]:
     """What Claude Code keeps of the session ``session_id`` and that exists: its transcript, the
-    folder beside it (subagents, large tool results), its file history and its task list.
+    folder beside it (subagents, large tool results), its file history, its task list and its
+    environment.
 
     Anything that is not a session identifier gives nothing, so that no other folder is named.
     """
     if not is_conversation_id(session_id):
         return []
     config = config_dir or claude_config_dir()
-    candidates = [config / "file-history" / session_id, config / "tasks" / session_id]
+    candidates = [
+        config / "file-history" / session_id,
+        config / "tasks" / session_id,
+        config / "session-env" / session_id,
+    ]
     transcript = find_session_file(session_id, config / "projects")
     if transcript is not None:
         candidates[:0] = [transcript, transcript.with_suffix("")]
     return [path for path in candidates if path.exists()]
+
+
+def erase_paths(paths: list[Path]) -> list[Path]:
+    """Delete the files and folders ``paths`` for good (no Recycle Bin); the ones that could not
+    be deleted, or are still there."""
+    failed: list[Path] = []
+    for path in paths:
+        try:
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink(missing_ok=True)
+        except OSError:
+            failed.append(path)
+    return failed
 
 
 def list_sessions(workspace: Path, projects_dir: Path | None = None) -> list[SessionInfo]:

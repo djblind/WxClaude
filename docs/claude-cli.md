@@ -318,8 +318,25 @@ No command deletes one session: not a command of a session, not the `/resume` pi
 purge` deletes a whole project, `claude rm` only a background session. The CLI removes a
 transcript after `cleanupPeriodDays` (30 by default), and the documentation lets the user delete
 its application data by hand. What it keeps of a session: `projects/<folder>/<id>.jsonl`, the
-folder `projects/<folder>/<id>/` (subagents, large tool results), `file-history/<id>/` and
-`tasks/<id>/`. WxClaude moves those to the Recycle Bin (`claude_projects.session_paths`).
+folder `projects/<folder>/<id>/` (subagents, large tool results), `file-history/<id>/`,
+`tasks/<id>/` and `session-env/<id>/` (seen with CLI 2.1.321). WxClaude moves those to the Recycle
+Bin (`claude_projects.session_paths`), or erases them for good for an incognito conversation, with
+the plans the session wrote in `plans/`.
+
+### No incognito mode; the auto memory (verified 2026-11-29, CLI 2.1.321, haiku, effort `low`)
+
+The CLI has no incognito mode: the word is only in the code that opens a browser in private
+browsing. The incognito chats of claude.ai are a setting of claude.ai and its servers, which the CLI
+cannot ask for. What WxClaude can do is on this side:
+
+- `--no-session-persistence` keeps the session out of the disk, but only works with `-p` and the
+  session cannot be resumed: WxClaude starts one process per message and resumes the session from
+  its file, so an incognito conversation keeps its file while it is open and erases it afterwards.
+- The setting `autoMemoryEnabled` (described in the CLI as "When false, Claude will not read from
+  or write to the auto-memory directory") works inline: asked for the path of its auto memory
+  folder, Claude gave `<config>/projects/<folder>/memory/` without it and `NONE` with
+  `--settings '{"autoMemoryEnabled": false}'`. The variable `CLAUDE_CODE_DISABLE_AUTO_MEMORY`
+  exists too; the inline setting is used, as it needs no change to the environment of the process.
 
 ### Name of a session (verified 2026-10-23, CLI 2.1.286, haiku, effort `low`)
 

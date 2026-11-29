@@ -17,6 +17,7 @@ from wxclaude.core.speech.announcements import Announce
 from wxclaude.i18n import _
 from wxclaude.presenters.conversation_loader import ConversationLoader, LoaderLinks
 from wxclaude.presenters.fresh_start import FreshStart, FreshStartLinks
+from wxclaude.presenters.incognito import IncognitoEraser
 from wxclaude.presenters.shared import ConversationState, Shared
 from wxclaude.presenters.workspace_presenter import WorkspacePresenter
 
@@ -107,6 +108,7 @@ class ConversationLinks:
     start: Callable[[str, Agent], bool]
     entered: Callable[[str], None] = lambda name: None  # a conversation became the current one
     remote: Callable[[], bool] = lambda: False  # is the remote control on? the title says it
+    answering: Callable[[], str] = lambda: ""  # the conversation whose message is answered
 
 
 class ConversationPresenter:
@@ -146,6 +148,7 @@ class ConversationPresenter:
             shared,
             FreshStartLinks(lambda: self.conversation_id, lambda: self.name, self.start_new),
         )
+        self._incognito = IncognitoEraser(shared.files, workspaces, view.show_error)
 
     @property
     def conversation_id(self) -> str:
@@ -159,6 +162,11 @@ class ConversationPresenter:
     def fork_from(self) -> str:
         """The conversation a branch comes from, until its first message."""
         return self._current.fork_from
+
+    @property
+    def incognito(self) -> bool:
+        """Is the conversation incognito? Claude has no memory in it, and it is erased once left."""
+        return self._current.incognito
 
     @property
     def agent(self) -> Agent:
@@ -216,36 +224,70 @@ class ConversationPresenter:
 
     # Which conversation ----------------------------------------------------------------------
 
-    def start_new(self, name: str, session_total: float | None = 0.0) -> None:
+    def start_new(
+        self,
+        name: str,
+        session_total: float | None = 0.0,
+        *,
+        inherit: bool = True,
+        fork_from: str = "",
+    ) -> None:
         """A new conversation identifier under ``name`` becomes the current one.
 
         ``session_total`` is what the CLI has already counted for its session (see
         ``UsageTracker.start_conversation``): nothing for a conversation that is really new.
+        It is incognito when the Preferences say so, or, with ``inherit`` (a branch, a fresh
+        start), when the conversation it comes from is. ``fork_from``: it is a branch of that
+        conversation, whose history its first message copies.
         """
-        self._set_conversation(new_conversation_id(), name, session_total)
+        incognito = self._settings.incognito_conversations or (inherit and self.incognito)
+        self._set_conversation(
+            new_conversation_id(), name, session_total, incognito=incognito, fork_from=fork_from
+        )
 
     def close(self) -> None:
-        """No conversation is current any more (a conversation belongs to its workspace)."""
+        """No conversation is current any more (a conversation belongs to its workspace); an
+        incognito one is erased."""
         self._view.clear_messages()
         self._start_over()
         current = self._current
         current.conversation_id = ""
         current.name = ""
         current.fork_from = ""
+        current.incognito = False
         self._usage.start_conversation()
         self.update_title()
         self._links.state_changed()
+        self.erase_left()
 
     def select_in_workspace(self, workspace: Path) -> None:
         """Select the remembered conversation of ``workspace``, else its most recent one (see
-        ``ConversationLoader``). A workspace without any conversation stays without."""
+        ``ConversationLoader``). A workspace without any conversation stays without. The
+        incognito conversations left there (WxClaude stopped before erasing them) go first."""
+        self.erase_left()
         self._loader.select_in_workspace(workspace)
+
+    def erase_left(self) -> None:
+        """Erase the incognito conversations that were left: all but the current one, the one
+        its branch comes from and the one Claude is answering. Nothing while the CLI renames the
+        current one (it is done once the renaming ends)."""
+        if self._renaming:
+            return
+        keep = {self.conversation_id, self.fork_from, self._links.answering()}
+        self._incognito.erase(keep - {""})
+
+    def erase_at_exit(self) -> None:
+        """The window is closing (Claude was stopped): erase every incognito conversation. The
+        one Claude was answering stays remembered, to be erased again at the next opening."""
+        self._incognito.erase(set(), hold=self._links.answering())
 
     def update_title(self) -> None:
         """Window title: the conversation, the workspace, then the application. With the remote
         control on, it starts with that, so that the screen reader says it first."""
         parts = [_("Remote enabled")] if self._links.remote() else []
-        if self.name:
+        if self.name and self.incognito:
+            parts.append(_("{name} (incognito)").format(name=self.name))
+        elif self.name:
             parts.append(self.name)
         if self._workspaces.workspace is not None:
             parts.append(describe(str(self._workspaces.workspace))[0])
@@ -264,7 +306,7 @@ class ConversationPresenter:
         self._view.clear_messages()
         self._start_over()
         self._current.agent = self._settings.default_agent
-        self.start_new(name)
+        self.start_new(name, inherit=False)
         self._view.set_status(self._usage.ready_line())  # replaces a message such as a deletion
         self._view.focus_prompt()  # enabled by now: there is a conversation
 
@@ -311,10 +353,12 @@ class ConversationPresenter:
         if conversation_id == self.conversation_id:
             self._set_name(name)
         self._links.state_changed()
+        self.erase_left()  # the user may have left an incognito one meanwhile
 
     def _rename_failed(self, error: str) -> None:
         self._renaming = False
         self._links.state_changed()
+        self.erase_left()
         self._view.show_error(
             _("The conversation could not be renamed.\n{error}").format(error=error)
         )
@@ -339,27 +383,33 @@ class ConversationPresenter:
             return
         self._current.branch_count = 0  # the new branch starts its own numbering
         # A branch is a session of its own, whose total starts from the one of its parent.
-        self.start_new(name, self._usage.session_total)
-        self._current.fork_from = parent
+        self.start_new(name, self._usage.session_total, fork_from=parent)
         self._view.focus_last_prompt()
 
     def delete(self) -> None:
         """After a confirmation, move the conversation to the Recycle Bin (what Claude Code keeps
-        of it), then select the most recent conversation left in the workspace."""
+        of it), then select the most recent conversation left in the workspace. An incognito
+        conversation is erased for good instead (``close`` does it)."""
         workspace = self._workspace_with_conversation()
         if workspace is None or self._busy_reported(
             _("Wait for Claude to finish before deleting the conversation.")
         ):
             return
-        question = _('Move the conversation "{name}" to the Recycle Bin?').format(name=self.name)
+        name = self.name
+        if self.incognito:
+            question = _('Erase the incognito conversation "{name}" for good?').format(name=name)
+            announce = Announce.CONVERSATION_ERASED
+        else:
+            question = _('Move the conversation "{name}" to the Recycle Bin?').format(name=name)
+            announce = Announce.CONVERSATION_DELETED
         if not self._view.confirm(_("Delete the conversation"), question):
             return
-        if not self._view.move_to_recycle_bin(self._files.session_paths(self.conversation_id)):
+        paths = [] if self.incognito else self._files.session_paths(self.conversation_id)
+        if paths and not self._view.move_to_recycle_bin(paths):
             self._view.show_error(_("The conversation could not be moved to the Recycle Bin."))
             return
-        name = self.name
         self.close()
-        self._view.say(Announce.CONVERSATION_DELETED, name=name)
+        self._view.say(announce, name=name)
         self.select_in_workspace(workspace)  # the deleted one is forgotten there
 
     def choose_agent(self) -> None:
@@ -379,22 +429,35 @@ class ConversationPresenter:
     # What is kept ----------------------------------------------------------------------------
 
     def _set_conversation(
-        self, conversation_id: str, name: str, session_total: float | None = None
+        self,
+        conversation_id: str,
+        name: str,
+        session_total: float | None = None,
+        *,
+        incognito: bool | None = None,
+        fork_from: str = "",
     ) -> None:
-        """Make the conversation ``conversation_id`` the current one and remember it."""
+        """Make the conversation ``conversation_id`` the current one and remember it; the
+        incognito conversation left is erased (not ``fork_from``, the one a branch comes from).
+        ``incognito`` None: as the workspace remembers it (a conversation shown again)."""
         changed = conversation_id != self.conversation_id
         if changed:
             self._usage.start_conversation(session_total)
         elif session_total is not None:
             self._usage.session_total = session_total
+        if incognito is None:
+            state = self._workspaces.state
+            incognito = state is not None and state.is_incognito(conversation_id)
         self._current.conversation_id = conversation_id
         self._current.name = name
-        self._current.fork_from = ""
+        self._current.fork_from = fork_from
+        self._current.incognito = incognito
         self._remember()
         self.update_title()
         self._links.state_changed()
         if changed:
             self._links.entered(name)
+            self.erase_left()
 
     def _set_name(self, name: str) -> None:
         self._current.name = name
@@ -406,7 +469,7 @@ class ConversationPresenter:
         state = self._workspaces.state
         if not self.conversation_id or state is None:
             return
-        state.remember(self.conversation_id, self.agent)
+        state.remember(self.conversation_id, self.agent, incognito=self.incognito)
         self._save_state(state)
 
     def _save_state(self, state: WorkspaceState) -> None:
