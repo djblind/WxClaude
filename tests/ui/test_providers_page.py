@@ -248,6 +248,19 @@ def test_the_loading_of_the_models_is_chosen_in_the_form(
         dialog.Destroy()
 
 
+def test_the_instructions_of_wxclaude_are_chosen_in_the_form(
+    wx_app: wx.App, store: ProviderStore
+) -> None:
+    dialog = ProviderDialog(None, store, ProviderEdit(deepseek(), had_key=True))
+    try:
+        assert not dialog._own_instructions.GetValue()
+        assert not dialog.result.provider.own_instructions
+        dialog._own_instructions.SetValue(True)
+        assert dialog.result.provider.own_instructions
+    finally:
+        dialog.Destroy()
+
+
 def test_choosing_a_line_shows_its_value_its_limit_and_its_explanation(
     wx_app: wx.App, store: ProviderStore
 ) -> None:

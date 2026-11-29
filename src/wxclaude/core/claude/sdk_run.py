@@ -30,6 +30,7 @@ from wxclaude.core.claude.launch import (
     blanked_variables,
     provider_environment,
     provider_settings,
+    replaced_system_prompt,
     sends_effort,
 )
 from wxclaude.core.claude.stream import suggested_rule
@@ -96,8 +97,9 @@ def sdk_options(
         if request.restricted
         else agent.permission_mode
     )
+    own = replaced_system_prompt(launch, request.cwd)
     return ClaudeAgentOptions(
-        system_prompt={"type": "preset", "preset": "claude_code"},
+        system_prompt=own if own else {"type": "preset", "preset": "claude_code"},
         model=agent.model,
         effort=cast(Any, agent.effort) if sends_effort(launch) else None,
         permission_mode=cast(Any, mode),

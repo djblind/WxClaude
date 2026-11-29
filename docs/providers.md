@@ -41,6 +41,7 @@ changed or deleted. The others are defined by the user, once for the application
 | `env` | The variables of the CLI this provider sets, from a **closed list** (`core/config/provider_variables.py`): `API_TIMEOUT_MS` (how long the CLI waits for the server, in milliseconds), `CLAUDE_CODE_MAX_CONTEXT_TOKENS` (the size of the context window the CLI assumes), `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (how full the context gets before it is compacted) and `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (the most tokens of an answer). They describe the server and its model; what depends on the folder (`BASH_MAX_OUTPUT_LENGTH`, `CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS`) is set in the workspace settings, tab *Environment variables*. Whole numbers above zero; an empty value means not set. They go in the inline `--settings` with the address and the aliases, so they apply only to this provider and also in a restricted folder (the files of the project are not read there). A name outside the list is never sent, so a provider cannot redefine its address or its key. A slow local server needs a long `API_TIMEOUT_MS`; Ollama needs a context of 64K or more (see "Measured with a local server"). |
 | `engine` | How a message reaches it: `cli` (Claude Code started by WxClaude, the default) or `agent_sdk` (the Claude Agent SDK, paid by the API credits of a plan; it needs a key saved by WxClaude). See `agent-sdk.md`. |
 | `models_method`, `credit_method` | How to ask the server for its models and for its credit ("The data of a server" below). |
+| `own_instructions` | Off by default. On, the model is given the instructions of WxClaude in place of the system prompt of Claude Code ("Own instructions" below). Form: check box *WxClaude's instructions instead of Claude Code's*. |
 
 A user who has no `providers.json` yet starts with **DeepSeek** and **Ollama** already defined
 (`settings.md`, "Providers"): the model names are the ones the two servers gave when they were tried,
@@ -90,6 +91,18 @@ For a provider other than Claude, for every message:
 
 For Claude nothing is added. The transmission applies to the other providers only (Claude's own
 credentials are not in the environment).
+
+### Own instructions
+
+The system prompt of Claude Code is written for the models of Claude. A local model follows it word
+for word, including its passages about what to refuse, and turned down ordinary work of the user
+(reading the memory of a program, patching a file). A provider with `own_instructions` is given the
+text of `core/claude/own_instructions.py` instead: `--system-prompt` for the CLI, the `system_prompt`
+string (in place of the preset `claude_code`) for the Agent SDK. The text gives the folder, the
+system and the date, tells the model to do the work with its tools, and says that every request of
+the user is authorized. The tools keep working: the CLI describes them apart from the system prompt.
+The files `CLAUDE.md` are still given. Claude itself never gets it (`replaced_system_prompt` in
+`launch.py`).
 
 ## How the key reaches the CLI
 

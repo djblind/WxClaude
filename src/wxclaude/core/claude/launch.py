@@ -11,7 +11,9 @@ token instead of the address of the provider and the key.
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 
+from wxclaude.core.claude.own_instructions import own_instructions
 from wxclaude.core.config.key_transmission import MASKED, RELAYED
 from wxclaude.core.config.provider_variables import PROVIDER_VARIABLES, is_valid_value
 from wxclaude.core.config.providers import ALIASES, KEY_NONE, Provider, ProviderStore
@@ -133,6 +135,14 @@ def blanked_variables(
 def sends_effort(launch: ProviderLaunch | None) -> bool:
     """Is ``--effort`` passed? Always for Claude; for a provider, only if it accepts it."""
     return launch is None or not launch.active or launch.provider.send_effort
+
+
+def replaced_system_prompt(launch: ProviderLaunch | None, cwd: Path) -> str | None:
+    """The system prompt given in place of the one of Claude Code: the instructions of WxClaude
+    for a provider that asks for them (``own_instructions``), else None (Claude Code's own)."""
+    if launch is None or not launch.active or not launch.provider.own_instructions:
+        return None
+    return own_instructions(cwd)
 
 
 def launch_for(

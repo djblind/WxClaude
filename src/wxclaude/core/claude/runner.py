@@ -37,6 +37,7 @@ from wxclaude.core.claude.launch import (
     ProviderLaunch,
     provider_environment,
     provider_settings,
+    replaced_system_prompt,
     sends_effort,
 )
 from wxclaude.core.claude.permission_channel import (
@@ -119,6 +120,7 @@ def build_arguments(request: RunRequest, channel: PermissionChannel) -> list[str
         if request.restricted
         else agent.permission_mode
     )
+    system_prompt = replaced_system_prompt(request.provider, request.cwd)
     return [
         "-p",
         "--input-format",
@@ -132,6 +134,7 @@ def build_arguments(request: RunRequest, channel: PermissionChannel) -> list[str
         "--model",
         agent.model,
         *(["--effort", agent.effort] if sends_effort(request.provider) else []),
+        *(["--system-prompt", system_prompt] if system_prompt else []),
         "--permission-mode",
         mode,
         *(["--max-turns", str(request.max_turns)] if request.max_turns > 0 else []),

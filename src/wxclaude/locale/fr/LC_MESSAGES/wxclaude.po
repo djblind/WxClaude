@@ -1814,6 +1814,9 @@ msgstr "La valeur de {name} est un nombre entier supérieur à zéro."
 msgid "Send the &effort"
 msgstr "Envoyer l'e&ffort"
 
+msgid "WxClaude's &instructions instead of Claude Code's"
+msgstr "Con&signes de WxClaude à la place de celles de Claude Code"
+
 msgid "Saved by WxClaude"
 msgstr "Enregistrée par WxClaude"
 

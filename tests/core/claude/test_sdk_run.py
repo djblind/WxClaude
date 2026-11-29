@@ -29,6 +29,7 @@ from wxclaude.core.claude.events import (
     TurnResult,
 )
 from wxclaude.core.claude.launch import ProviderLaunch
+from wxclaude.core.claude.own_instructions import own_instructions
 from wxclaude.core.claude.runner import ClaudeRunner, RunRequest
 from wxclaude.core.claude.sdk_run import CLIENT_APP, SdkRun, sdk_options
 from wxclaude.core.claude.subagents import SUBAGENTS
@@ -140,6 +141,23 @@ def test_the_effort_is_left_out_when_the_provider_does_not_take_it(tmp_path: Pat
     )
     options = _options(_request(tmp_path, provider=ProviderLaunch(provider, "k")))
     assert options.effort is None
+
+
+def test_own_instructions_replace_the_preset_of_claude_code(tmp_path: Path) -> None:
+    assert _options(_request(tmp_path)).system_prompt == {
+        "type": "preset",
+        "preset": "claude_code",
+    }
+    provider = Provider(
+        id="api",
+        name="API",
+        base_url="https://x",
+        tiers=["m"],
+        engine=ENGINE_SDK,
+        own_instructions=True,
+    )
+    options = _options(_request(tmp_path, provider=ProviderLaunch(provider, "k")))
+    assert options.system_prompt == own_instructions(tmp_path)
 
 
 def test_an_incomplete_agent_is_refused(tmp_path: Path) -> None:

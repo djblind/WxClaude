@@ -76,6 +76,10 @@ class Provider:
     #: The command that starts the server of a provider whose loading method starts one
     #: (llama.cpp server): run when the server does not answer.
     server_command: str = ""
+    #: Give the model the instructions of WxClaude (``core/claude/own_instructions.py``) in place of
+    #: the system prompt of Claude Code, whose passages about refusing a local model follows word
+    #: for word.
+    own_instructions: bool = False
 
     def __post_init__(self) -> None:
         self.tiers = fill_tiers(self.tiers)
@@ -178,6 +182,7 @@ class Provider:
             "engine": self.engine,
             "loading_method": self.loading_method,
             "server_command": self.server_command,
+            "own_instructions": self.own_instructions,
         }
 
     @classmethod
@@ -206,6 +211,7 @@ class Provider:
             engine=_text(data.get("engine"), ENGINE_CLI),  # unknown: Claude Code (__post_init__)
             loading_method=_text(data.get("loading_method"), NO_LOADING),
             server_command=_text(data.get("server_command"), ""),
+            own_instructions=data.get("own_instructions") is True,
         )
 
 

@@ -6,6 +6,10 @@ Every version of WxClaude and what changed in it, newest first. The rules for ve
 
 ## Unreleased
 
+- Added: in the form of a provider, *WxClaude's instructions instead of Claude Code's*. A local
+  model then gets instructions written by WxClaude in place of those of Claude Code, which it read
+  word for word and which made it refuse ordinary work (reading the memory of a game, patching a
+  file).
 - Added: *Tools > Follow a file…* shows in the Activity field the new lines of a file, such as the
   log of a long work that runs without Claude (a build, a test bench, a translation). It costs no
   token; *Stop following the files* ends it.

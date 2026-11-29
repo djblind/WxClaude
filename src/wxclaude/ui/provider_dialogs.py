@@ -95,6 +95,11 @@ class ProviderDialog(wx.Dialog):
         self._effort = wx.CheckBox(self, label=_("Send the &effort"))
         self._effort.SetValue(provider.send_effort)
         sizer.Add(self._effort, 0, wx.ALL, 8)
+        self._own_instructions = wx.CheckBox(
+            self, label=_("WxClaude's &instructions instead of Claude Code's")
+        )
+        self._own_instructions.SetValue(provider.own_instructions)
+        sizer.Add(self._own_instructions, 0, wx.ALL, 8)
         self._models_method = self._choice(
             sizer, _("Models re&trieval"), MODELS_METHODS, provider.models_method
         )
@@ -247,6 +252,7 @@ class ProviderDialog(wx.Dialog):
                 engine=ENGINES[self._engine.GetSelection()],
                 loading_method=LOADING_METHODS[self._loading_method.GetSelection()].id,
                 server_command=str(self._server_command.GetValue()).strip(),
+                own_instructions=self._own_instructions.GetValue(),
             ),
             had_key=kept.had_key,
             key=kept.key if key_source == KEY_STORED else "",
