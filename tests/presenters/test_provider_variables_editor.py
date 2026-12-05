@@ -27,7 +27,7 @@ def provider(**changes: object) -> Provider:
 
 def test_the_list_holds_the_four_models_then_the_variables() -> None:
     editor = ProviderVariablesEditor(provider())
-    assert len(editor) == 9
+    assert len(editor) == 12
     assert editor.lines == [
         "Small model = flash",
         "Medium model = flash",
@@ -38,6 +38,9 @@ def test_the_list_holds_the_four_models_then_the_variables() -> None:
         "CLAUDE_CODE_AUTO_COMPACT_WINDOW = (not set)",
         "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE = (not set)",
         "CLAUDE_CODE_MAX_OUTPUT_TOKENS = (not set)",
+        "CLAUDE_STREAM_IDLE_TIMEOUT_MS = (not set)",
+        "BASH_DEFAULT_TIMEOUT_MS = (not set)",
+        "BASH_MAX_TIMEOUT_MS = (not set)",
     ]
 
 

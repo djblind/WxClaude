@@ -17,6 +17,12 @@ comes from the environment variable ``FAKE_CLAUDE`` (default ``ok``):
 - ``crash``: nothing on stdout, a message on stderr, exit code 2;
 - ``garbage``: a line that is not JSON, then like ``ok``;
 - ``slow``: init, then waits (to be interrupted);
+- ``added``: a message added during the tool call: the fake waits for it (a second user line), then
+  sends it back with the tool result (``isReplay``) and answers ``Echo: <prompt> + <added>`` in the
+  same turn, one result;
+- ``added_after``: a message added while the answer is written: the fake waits for it, gives the
+  answer and its result, then takes it (``isReplay``) and answers ``Echo: <added>`` with a second
+  result, as the CLI does;
 - ``rename_fails``: ``/rename`` answers with an error (``-p "/rename <name>"``, no stdin).
 - ``auth status`` answers like the CLI (JSON, exit code 1 when not logged in): ``FAKE_CLAUDE_LOGIN``
   is ``in`` (default), ``out``, ``garbage`` or ``slow``.
@@ -381,6 +387,40 @@ def auth_status() -> int:
     return 0 if logged_in else 1
 
 
+def replay(text: str) -> None:
+    """Send a message of the user back once it is taken (``--replay-user-messages``)."""
+    if "--replay-user-messages" in sys.argv:
+        emit({"type": "user", "isReplay": True, "message": {"role": "user", "content": text}})
+
+
+def read_added(scenario: str) -> str:
+    """Wait for a message added while the fake answers (a user line on stdin), in the scenarios
+    that have one ('' in the others)."""
+    if scenario not in ("added", "added_after"):
+        return ""
+    return str(json.loads(sys.stdin.buffer.readline().decode("utf-8"))["message"]["content"])
+
+
+def answer_text(scenario: str, prompt: str, added: str) -> str:
+    """The answer; a message added during the tool call is taken with its result (``added``)."""
+    if scenario != "added":
+        return f"Echo: {prompt}"
+    replay(added)
+    return f"Echo: {prompt} + {added}"
+
+
+def answer_added(scenario: str, model: str, added: str) -> None:
+    """Answer a message added after the last answer, in a turn of its own (``added_after``)."""
+    if scenario != "added_after":
+        return
+    emit({"type": "system", "subtype": "init", "model": model})
+    replay(added)
+    answer = f"Echo: {added}"
+    content = [{"type": "text", "text": answer}]
+    emit({"type": "assistant", "message": {"model": model, "content": content}})
+    emit({"type": "result", "subtype": "success", "is_error": False, "result": answer})
+
+
 def main() -> int:
     local = local_command()
     if local is not None:
@@ -418,6 +458,7 @@ def main() -> int:
             "permissionMode": option("--permission-mode"),
         }
     )
+    replay(prompt)
     if scenario == "slow":
         time.sleep(60)
         return 0
@@ -438,6 +479,7 @@ def main() -> int:
         }
     )
     tool_result, tool_error = "x", False
+    added = read_added(scenario)
     if scenario == "permission" and not rule_allowed():
         allowed, tool_result = ask_permission(log)
         tool_error = not allowed
@@ -469,7 +511,7 @@ def main() -> int:
             },
         }
     )
-    answer = f"Echo: {prompt}"
+    answer = answer_text(scenario, prompt, added)
     total = round(session_total(session_id) + 0.001, 6)
     emit(
         {
@@ -503,6 +545,7 @@ def main() -> int:
     )
     if not failed:
         write_session(session_id, prompt, answer, model, option("--effort"), total)
+    answer_added(scenario, model, added)
     sys.stdin.buffer.read()  # like the real CLI: ends when its input is closed
     return 1 if failed else 0
 

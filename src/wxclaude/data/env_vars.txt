@@ -49,3 +49,4 @@ CLAUDE_CODE_MCP_ALLOWLIST_ENV | flag | any | Start the stdio MCP servers with a 
 CLAUDE_CODE_MCP_STARTUP_WAIT_MS | value | any | How long the first turn of a non-interactive session waits for the MCP servers.
 CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT | value | any | Idle timeout, in milliseconds, of the calls of MCP tools.
 CLAUDE_CODE_USE_POWERSHELL_TOOL | flag | any | Make the PowerShell tool available on Windows (seen needed with the CLI 2.1.286).
+CLAUDE_STREAM_IDLE_TIMEOUT_MS | value | any | Time in milliseconds without any data from the server after which the CLI gives up the answer (default and minimum 300000, 5 minutes).

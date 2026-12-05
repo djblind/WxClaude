@@ -3,11 +3,22 @@
 
 Everything comes from the stream the CLI already sends (no token is spent for it): the tools called
 with what they work on, the text Claude writes between two actions, and the same for the subagents,
-named after their type (``Agent`` tool, ``subagent_type``). The thinking of the model is not given
+named after their type (``Agent`` tool, ``subagent_type``). Before that, the loading of the model of
+a local server, and how far it is (``load_watch``). The thinking of the model is not given
 in its text by the CLI (the blocks are empty), so it is not shown.
 """
 
-from wxclaude.core.claude.events import AssistantText, RunEvent, ToolResult, ToolUsed
+from wxclaude.core.claude.events import (
+    AssistantText,
+    ModelLoaded,
+    ModelLoading,
+    ModelLoadProgress,
+    RunEvent,
+    ToolResult,
+    ToolUsed,
+)
+from wxclaude.core.claude.progress import loading_progress
+from wxclaude.core.speech.announcements import AnnouncementCenter
 from wxclaude.i18n import _
 
 _AGENT_TOOLS = frozenset({"Agent", "Task"})
@@ -66,6 +77,9 @@ class ActivityLog:
         return line
 
     def _line(self, event: RunEvent, speaker: str) -> str | None:
+        if isinstance(event, ModelLoading | ModelLoadProgress | ModelLoaded):
+            progress = loading_progress(event)  # the same text as the status bar
+            return AnnouncementCenter.text(progress.announce, **progress.values)
         if isinstance(event, ToolUsed):
             return self._tool_line(event, self._who(event.parent, speaker))
         if isinstance(event, AssistantText):

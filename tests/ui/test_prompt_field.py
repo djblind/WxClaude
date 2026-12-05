@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 import wx
@@ -123,6 +124,33 @@ def test_the_agent_item_follows_the_editing_commands_with_its_shortcut(
     finally:
         frame.Destroy()
         wx.SafeYield()
+
+
+def test_the_attach_item_comes_before_the_agent_item_and_runs_once_the_menu_is_closed(
+    wx_app: wx.App,
+) -> None:
+    frame = wx.Frame(None)
+    calls: list[str] = []
+    try:
+        field = PromptField(frame, on_agent=lambda: None, on_attach=lambda: calls.append("attach"))
+        menu = field.build_menu()
+        assert _labels(menu)[-2:] == ["Attach &files…", "&Modify the agent…"]
+        _choose(menu, _item(menu, "Attach &files…"))
+        assert calls == []
+        wx.SafeYield()
+        assert calls == ["attach"]
+    finally:
+        frame.Destroy()
+        wx.SafeYield()
+
+
+def test_files_are_written_at_the_caret_with_spaces_around(field: PromptField) -> None:
+    field.SetValue("Look atand tell me")
+    field.SetInsertionPoint(len("Look at"))
+    field.insert_files([Path(r"C:\my folder\a.png"), Path(r"C:\b.txt")])
+    assert field.GetValue() == r'Look at @"C:\my folder\a.png" @"C:\b.txt" and tell me'
+    field.insert_files([])
+    assert field.GetValue() == r'Look at @"C:\my folder\a.png" @"C:\b.txt" and tell me'
 
 
 def test_choosing_the_agent_item_runs_the_action_once_the_menu_is_closed(wx_app: wx.App) -> None:

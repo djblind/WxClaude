@@ -109,6 +109,8 @@ class ConversationLinks:
     entered: Callable[[str], None] = lambda name: None  # a conversation became the current one
     remote: Callable[[], bool] = lambda: False  # is the remote control on? the title says it
     answering: Callable[[], str] = lambda: ""  # the conversation whose message is answered
+    can_add: Callable[[], bool] = lambda: False  # can a message be added to the one answered?
+    add: Callable[[str], bool] = lambda text: False  # add it (False if it could not)
 
 
 class ConversationPresenter:
@@ -209,16 +211,33 @@ class ConversationPresenter:
         answering nor renaming the conversation."""
         return self.has_conversation and not self._links.is_busy() and not self._renaming
 
+    @property
+    def can_add(self) -> bool:
+        """Can a message be added to the one Claude is answering? Only in its own conversation,
+        with the agent that answers it (not with the alternative one)."""
+        return (
+            self.has_conversation
+            and self._links.answering() == self.conversation_id
+            and self._links.can_add()
+        )
+
     def send(self, text: str, *, alternative: bool) -> None:
         """Send what was typed with the agent of the conversation, or with the alternative one.
-        Nothing is sent when the text is blank or a message cannot be sent now. Once Claude is
-        started the prompt is emptied and the focus goes to the message that was just sent;
-        otherwise the prompt keeps its text."""
+        While Claude answers, it is added to the answer instead (``can_add``), with the agent of
+        the conversation only. Nothing is sent when the text is blank or a message cannot be sent
+        now. Once Claude has it the prompt is emptied and the focus goes to the message that was
+        just sent; otherwise the prompt keeps its text."""
         text = text.strip()
-        if not text or not self.can_send:
+        if not text:
             return
-        text = self._fresh.text_to_send(text)  # a long conversation after a pause: a new one
-        if self._links.start(text, self.agent_for(alternative=alternative)):
+        if self.can_send:
+            text = self._fresh.text_to_send(text)  # a long conversation after a pause: a new one
+            sent = self._links.start(text, self.agent_for(alternative=alternative))
+        elif not alternative and self.can_add:
+            sent = self._links.add(text)
+        else:
+            return
+        if sent:
             self._view.clear_prompt()
             self._view.focus_last_prompt()
 

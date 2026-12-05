@@ -10,6 +10,27 @@ changes a lot. Only what was tested or read in the documentation is stated here.
 - Prompt: one JSON line on stdin (`{"type": "user", "message": {"role": "user", "content": "..."}}`),
   no command-line length limit (verified). stdin stays open until the `result` line, then is
   closed: the process ends (verified with both channels).
+- **A message added while Claude answers** (CLI 2.1.321, 2026-12-01, a fake Messages server that
+  asks for `sleep 8` then answers text): another user line written to the open stdin.
+  - Written during an action, it reaches the model with the result of that action: the
+    `tool_result` sent to the model ends with a `<system-reminder>` "The user sent a new message
+    while you were working: …", and the same turn goes on (one `result` line). The session file
+    keeps it as an `attachment` of type `queued_command` (`prompt`, `commandMode` `prompt`), not
+    as a user entry.
+  - Written while the model writes its last answer (no action left), it is answered after it: a
+    first `result` line, then a new `system` `init`, the answer to it and a second `result` line
+    (`result_index` 1). The session file keeps it as an ordinary user entry.
+  - With `--replay-user-messages` the CLI writes each user line back on stdout when it takes it
+    (`{"type": "user", "isReplay": true, "message": {"content": "<text>"}}`): the prompt at the
+    start, an added message with the result it rides on, or at the start of the turn that answers
+    it. WxClaude closes stdin after a `result` line only once every added message came back.
+- **Files in a prompt** (CLI 2.1.321, 2026-12-01, fake Messages server): a path written `@<path>`
+  in the prompt, or `@"<path>"` when it holds spaces, works in `-p` with `stream-json` too. The
+  CLI reads the file before the first request and gives it to the model in the first user message,
+  as `<system-reminder>` blocks "Called the Read tool…" then "Result of calling the Read tool…" for
+  a text file, and as an `image` block (base64) for an image. The prompt keeps the `@` text as it
+  was typed. This is how *Attach files* gives files to the model (`file_mentions.py`): a model that
+  cannot see images still gets the block, so it must be one that reads them.
 - One process per message; the conversation continues with `--resume <id>`.
 - The application chooses the conversation id: `--session-id <uuid>` for the first message
   (verified: the session gets that id), `--resume <uuid>` afterwards. A branch: `--resume <a> --fork-session --session-id <b>` (see "Branch of a session").
@@ -364,7 +385,10 @@ ways to change it, all seen working:
   `cacheReadInputTokens`, `cacheCreationInputTokens`, `costUSD`). Read by `core/claude/cost_state.py`.
   Nearly every entry has a `timestamp`. A branch made with `--fork-session` has no `cost-state` of
   the copied history: its first one already includes the totals of the conversation it copies.
-- Other entry types seen, ignored by `core/claude/session_reader.py`: `attachment`, `queue-operation`,
+- A message added while Claude answered and read with the result of an action is an `attachment`
+  entry of type `queued_command` (see "Running it"): the reader shows it as a prompt of the user.
+- Other entry types seen, ignored by `core/claude/session_reader.py`: the other `attachment`
+  entries, `queue-operation`,
   `last-prompt`, `mode`, `atis-latch`. Entries with `isMeta` or `isSidechain` are
   not part of the conversation. The `permissionMode` field is on user entries.
 - The reader (`read_session`) skips lines that are not valid JSON (the CLI may be writing one).

@@ -218,7 +218,9 @@ class MainWindow(wx.Frame):
                 interrupt=lambda: self._run.interrupt(),
                 choose_agent=lambda: self._conversations.choose_agent(),
                 can_send=lambda: self.can_send,
+                can_add=lambda: self._conversations.can_add,
                 can_interrupt=lambda: self._run.busy,
+                folder=lambda: self._workspaces.workspace,
             ),
             self._settings.shortcut_for,
         )
@@ -248,6 +250,8 @@ class MainWindow(wx.Frame):
                 entered=lambda name: self._feedback.note_conversation(name),
                 remote=lambda: self._remote is not None,
                 answering=lambda: self._run.answering_conversation,
+                can_add=lambda: self._run.can_add,
+                add=lambda text: self._run.add(text),
             ),
         )
 

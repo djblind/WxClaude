@@ -104,6 +104,15 @@ def test_the_window_and_the_length_of_an_answer_can_be_set_too() -> None:
     assert env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == "4096"
 
 
+def test_the_waits_and_the_times_of_a_command_can_be_set_too() -> None:
+    day = "86400000"
+    names = ("CLAUDE_STREAM_IDLE_TIMEOUT_MS", "BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS")
+    provider = deepseek(env=dict.fromkeys(names, day))
+    env = provider_settings(launch(provider))["env"]
+    assert isinstance(env, dict)
+    assert {name: env[name] for name in names} == dict.fromkeys(names, day)
+
+
 def test_only_a_known_variable_with_a_valid_value_is_sent() -> None:
     provider = deepseek(env={"API_TIMEOUT_MS": "abc", "ANTHROPIC_BASE_URL": "http://evil"})
     env = provider_settings(launch(provider))["env"]

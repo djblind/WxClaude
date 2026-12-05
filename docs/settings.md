@@ -77,7 +77,7 @@ server; a placeholder is given to the CLI); an unknown value reads as `stored`. 
 four models. `models_method` (`none`, `v1`) and `credit_method` (`none`, `deepseek`) say how to ask the
 server for its models and its credit (`providers.md`); a file written before them, or an unknown
 value, gives `v1` and `none`. `env` holds the variables of the CLI the provider sets, from the closed list `API_TIMEOUT_MS`,
-`CLAUDE_CODE_MAX_CONTEXT_TOKENS`, `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and `CLAUDE_CODE_MAX_OUTPUT_TOKENS`
+`CLAUDE_STREAM_IDLE_TIMEOUT_MS`, `BASH_DEFAULT_TIMEOUT_MS`, `BASH_MAX_TIMEOUT_MS`, `CLAUDE_CODE_MAX_CONTEXT_TOKENS`, `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and `CLAUDE_CODE_MAX_OUTPUT_TOKENS`
 (`providers.md`); a file written before it, a name outside the list
 or a value that is not a text gives none. An entry without an id or a name, a second one with the same id and one
 named `claude` are left out. A `key` that cannot be decrypted (another account, another computer) stays

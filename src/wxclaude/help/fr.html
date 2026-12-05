@@ -118,8 +118,22 @@ Des fenêtres d'affichage adaptées facilitent la lecture de certains éléments
 <p>Le prompt est le champ où vous écrivez votre message à Claude.
 Il peut contenir plusieurs lignes. Son menu contextuel est celui de Windows.
 Il est grisé tant qu'il n'y a pas de conversation active.</p>
+<p>Le bouton <em>Joindre des fichiers…</em> (Alt+J), juste après le prompt, donne des fichiers au modèle avec votre message : une image, un texte, un PDF…
+Il est aussi dans le menu contextuel du prompt.
+Il ouvre le choix de fichiers de Windows, dans le dossier de travail ; vous pouvez en choisir plusieurs.
+Leurs chemins s'écrivent dans le prompt, à l'endroit du curseur, sous la forme @&quot;C:\dossier\image.png&quot;.
+Le focus revient ensuite dans le prompt : vous continuez votre message.
+Pour retirer un fichier, effacez son chemin.
+Une image n'est utile qu'avec un modèle qui sait les voir : Claude, oui ; pour un modèle local, il faut un modèle de vision, chargé avec son fichier d'images.</p>
 <p>Deux boutons envoient le message : l'un avec l'agent de la conversation, l'autre avec l'agent alternatif.
-Pendant que Claude répond, l'envoi est grisé. Le champ reste utilisable pour de la saisie.</p>
+Pendant que Claude répond, vous pouvez quand même lui envoyer un message pour l'aider ou le corriger, sans l'arrêter.
+Écrivez-le dans le prompt, puis appuyez sur <em>Envoyer</em> (ou son raccourci).
+Claude le lit après l'action qu'il est en train de faire, avec le résultat de cette action.
+S'il écrivait sa dernière réponse, il répond à votre message juste après.
+WxClaude dit « Message transmis à Claude, qui le lira après son action en cours. », puis « Claude a lu votre message. » quand Claude le prend.
+Le bouton <em>Envoyer avec l'agent alternatif</em> reste grisé pendant une réponse : le message va à l'agent qui répond.
+<em>Envoyer</em> est aussi grisé pendant le chargement d'un modèle local.</p>
+<p>Pour arrêter Claude tout de suite à la place, utilisez <em>Interrompre Claude</em>, puis envoyez votre message.</p>
 <p>Le bouton <em>Interrompre Claude</em> arrête la réponse et les programmes lancés par Claude.
 Il n'est actif que pendant une réponse.</p>
 <h3>Activité</h3>
@@ -216,7 +230,13 @@ Avec LM Studio, WxClaude peut charger lui-même le modèle de chaque message : d
 <p>Avant chaque message, WxClaude vérifie alors que le modèle choisi est chargé.
 S'il ne l'est pas, il regarde s'il reste assez de mémoire à côté des modèles déjà chargés ; sinon, il les décharge, puis il charge le bon modèle.
 WxClaude l'annonce : « Pas assez de mémoire : déchargement de… », puis « Chargement du modèle…, patience ».
-Le premier message après un changement de modèle attend donc le chargement, qui peut prendre quelques minutes pour un gros modèle.</p>
+Le premier message après un changement de modèle attend donc le chargement, qui peut prendre quelques minutes pour un gros modèle.
+Pendant ce temps, toutes les 10 secondes, WxClaude dit où en est le chargement, dans la barre d'état et dans le champ Activité :</p>
+<ul>
+<li>avec LM Studio, le pourcentage et le temps qui reste, par exemple « Chargement de qwen4 : 45 %, 12 s écoulées, encore environ 15 s » ;</li>
+<li>avec un serveur llama.cpp, qui ne donne pas de pourcentage, le temps écoulé et la durée du dernier chargement du même modèle, par exemple « Chargement de qwen4 : 12 s écoulées ; le dernier chargement a pris 20 s ».</li>
+</ul>
+<p>À la fin, il dit « Modèle qwen4 chargé en 23 s. ».</p>
 <ul>
 <li>Les noms des modèles du fournisseur sont les noms de LM Studio, par exemple <code>qwen3.5-122b-a10b-claudecode</code>.</li>
 <li>La variable <code>CLAUDE_CODE_MAX_CONTEXT_TOKENS</code> du fournisseur donne la taille du contexte avec laquelle le modèle est chargé, par exemple 131072.</li>
@@ -232,6 +252,18 @@ WxClaude peut aussi le démarrer lui-même : dans le formulaire du fournisseur, 
 <li>Avant de charger un modèle de LM Studio, WxClaude arrête le serveur qu'il a démarré. Il l'arrête aussi quand vous quittez WxClaude.</li>
 <li>WxClaude n'arrête jamais un serveur que vous avez démarré vous-même.</li>
 </ul>
+<h4>Un modèle local qui travaille longtemps</h4>
+<p>Claude Code abandonne une réponse quand le serveur n'envoie rien pendant 5 minutes, et il arrête une commande après 2 minutes (10 au plus).
+Un modèle local lent, ou qui lit un long contexte, peut ainsi s'arrêter en plein travail.
+Dans le formulaire du fournisseur, donnez des valeurs en millisecondes à ces variables, par exemple 86400000 pour 24 heures :</p>
+<ul>
+<li><code>API_TIMEOUT_MS</code> : l'attente de la réponse du serveur ;</li>
+<li><code>CLAUDE_STREAM_IDLE_TIMEOUT_MS</code> : l'attente sans aucune donnée du serveur ;</li>
+<li><code>BASH_DEFAULT_TIMEOUT_MS</code> : la durée d'une commande quand le modèle n'en donne pas ;</li>
+<li><code>BASH_MAX_TIMEOUT_MS</code> : la durée la plus longue que le modèle peut donner à une commande.</li>
+</ul>
+<p>Elles ne valent que pour ce fournisseur : Claude garde les limites habituelles.
+Le serveur de llama.cpp a aussi sa limite, une heure : ajoutez <code>--timeout 86400</code> à sa commande.</p>
 <p>Il suffit alors d'ouvrir WxClaude normalement : dans la boîte de dialogue Agent (Ctrl+Maj+A), vous choisissez Claude sur votre abonnement, l'Agent SDK sur les crédits API, ou l'un de vos modèles locaux.</p>
 <h3>Protection des clés API</h3>
 <p>Les clés d'autorisation des fournisseurs sont chiffrées avec votre compte Windows.

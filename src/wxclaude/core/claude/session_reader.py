@@ -109,13 +109,8 @@ class _Builder:
             if state is not None:
                 self.session.cost_states.append(state)
                 self.session.total_cost_usd = state.cost  # the last one is the current total
-        elif kind in ("user", "assistant") and not entry.get("isSidechain"):
-            message = entry.get("message")
-            if isinstance(message, dict):
-                if kind == "user":
-                    self._add_user(entry, message)
-                else:
-                    self._add_assistant(entry, message)
+        elif kind in ("user", "assistant", "attachment") and not entry.get("isSidechain"):
+            self._add_exchange(kind, entry)
         mode = entry.get("permissionMode")
         if isinstance(mode, str):
             self.session.last_permission_mode = mode
@@ -149,6 +144,40 @@ class _Builder:
                 role=Role.USER,
                 text=text,
                 hidden=_is_noise_prompt(text) or bool(entry.get("isCompactSummary")),
+            )
+        )
+
+    def _add_exchange(self, kind: object, entry: dict[str, object]) -> None:
+        """An entry of the conversation itself: a prompt, an answer, or an attachment (one of
+        them is a message added while Claude answered)."""
+        if kind == "attachment":
+            self._add_queued(entry)
+            return
+        message = entry.get("message")
+        if not isinstance(message, dict):
+            return
+        if kind == "user":
+            self._add_user(entry, message)
+        else:
+            self._add_assistant(entry, message)
+
+    def _add_queued(self, entry: dict[str, object]) -> None:
+        """A message the user added while Claude answered, and that Claude read with the result of
+        an action: the CLI keeps it as a ``queued_command`` attachment, not as a prompt."""
+        attachment = entry.get("attachment")
+        if not isinstance(attachment, dict) or attachment.get("type") != "queued_command":
+            return
+        if attachment.get("commandMode") != "prompt":
+            return
+        text = str(attachment.get("prompt") or "").strip()
+        if not text or _is_noise_prompt(text):
+            return
+        # The tools used so far stay pending: they belong to the answer that goes on after it.
+        self.session.messages.append(
+            Message(
+                id=str(entry.get("uuid") or len(self.session.messages)),
+                role=Role.USER,
+                text=text,
             )
         )
 

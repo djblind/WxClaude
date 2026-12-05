@@ -22,7 +22,8 @@ This is the case of:
   selects its remembered conversation, else the most recent one;
 - resuming a conversation;
 - refreshing the conversation (F5);
-- sending a prompt (the prompt just sent is then the last one).
+- sending a prompt (the prompt just sent is then the last one), also a message added while Claude
+  answers.
 
 The last prompt is the last *visible* one: a hidden system message ("continue") is skipped. A
 conversation without any prompt puts the caret at the start of the text.
@@ -61,6 +62,7 @@ not read, NVDA+Tab saying the window) until a menu was opened and closed. Found 
 | Case | Focus | Why |
 |---|---|---|
 | New conversation (Ctrl+N) | the prompt field | there is nothing to read; the only action is to type |
+| *Attach files…* closed (files chosen or not) | the prompt field, the caret after the paths written | the user goes on writing the message |
 | Workspace without any conversation | the (empty) conversation view, with the announcement "No conversation in this workspace." | the prompt and the buttons are greyed, so they cannot take the focus; the message tells what to do |
 | Start with a last workspace that has no conversation | same as above | |
 | Permission question of Claude (a dialog during an answer) | the description of the request inside the dialog; rule A when it closes | the user may be anywhere when it opens |

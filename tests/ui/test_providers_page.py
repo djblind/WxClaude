@@ -219,6 +219,9 @@ def test_the_form_has_one_list_of_the_models_and_the_variables(
             "CLAUDE_CODE_AUTO_COMPACT_WINDOW = (not set)",
             "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE = (not set)",
             "CLAUDE_CODE_MAX_OUTPUT_TOKENS = (not set)",
+            "CLAUDE_STREAM_IDLE_TIMEOUT_MS = (not set)",
+            "BASH_DEFAULT_TIMEOUT_MS = (not set)",
+            "BASH_MAX_TIMEOUT_MS = (not set)",
         ]
         assert dialog._value.GetName() == "Value of Small model"
         assert "haiku" in dialog._explanation.GetValue()

@@ -5,6 +5,7 @@ import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 import wx
@@ -38,6 +39,51 @@ pytestmark = pytest.mark.ui
 def test_the_send_buttons_show_their_shortcuts(window: MainWindow) -> None:
     assert window._prompt_area.send_label == "&Send (Ctrl+Enter)"
     assert window._prompt_area.alternative_label.endswith("(Shift+Enter)")
+
+
+class _FakeFileDialog:
+    """Stands for the choice of files: records where it opens and gives ``chosen``."""
+
+    chosen: ClassVar[list[str]] = []
+    folders: ClassVar[list[str]] = []
+
+    def __init__(self, _parent: wx.Window, _message: str, defaultDir: str, style: int) -> None:  # noqa: N803
+        self.folders.append(defaultDir)
+        assert style & wx.FD_MULTIPLE
+
+    def __enter__(self) -> _FakeFileDialog:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        return None
+
+    def ShowModal(self) -> int:  # noqa: N802
+        return wx.ID_OK if self.chosen else wx.ID_CANCEL
+
+    def GetPaths(self) -> list[str]:  # noqa: N802
+        return list(self.chosen)
+
+
+def test_attached_files_are_written_in_the_prompt_and_the_focus_comes_back(
+    conversation: MainWindow, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(wx, "FileDialog", _FakeFileDialog)
+    monkeypatch.setattr(_FakeFileDialog, "folders", [])
+    monkeypatch.setattr(_FakeFileDialog, "chosen", [str(tmp_path / "a b.png")])
+    order = list(conversation._prompt.GetParent().GetChildren())
+    attach = conversation._prompt_area._attach
+    assert order.index(conversation._prompt) < order.index(attach)
+    assert order.index(attach) + 1 == order.index(conversation._prompt_area._send)
+    conversation._prompt.SetValue("Describe")
+    conversation._prompt.SetInsertionPointEnd()
+    conversation._prompt_area.attach_files()
+    wx.SafeYield()
+    assert conversation._prompt.GetValue() == f'Describe @"{tmp_path / "a b.png"}" '
+    assert _FakeFileDialog.folders == [str(conversation._workspaces.workspace)]
+    assert wx.Window.FindFocus() is conversation._prompt
+    monkeypatch.setattr(_FakeFileDialog, "chosen", [])  # cancelled: nothing changes
+    conversation._prompt_area.attach_files()
+    assert conversation._prompt.GetValue() == f'Describe @"{tmp_path / "a b.png"}" '
 
 
 def test_alternative_agent_overrides_only_what_it_sets(window: MainWindow) -> None:

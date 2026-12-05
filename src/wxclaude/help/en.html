@@ -118,8 +118,22 @@ Suitable display windows make some elements easier to read (see the context menu
 <p>The prompt is the field where you write your message to Claude.
 It can hold several lines. Its context menu is the one of Windows.
 It is greyed out as long as there is no active conversation.</p>
+<p>The <em>Attach files…</em> button (Alt+L), right after the prompt, gives files to the model with your message: an image, a text, a PDF…
+It is also in the context menu of the prompt.
+It opens the file choice of Windows, in the workspace; you can choose several files.
+Their paths are written in the prompt, at the caret, as @&quot;C:\folder\image.png&quot;.
+The focus then comes back to the prompt: you go on with your message.
+To remove a file, erase its path.
+An image is only useful with a model that can see images: Claude can; for a local model, it must be a vision model, loaded with its image file.</p>
 <p>Two buttons send the message: one with the agent of the conversation, the other with the alternative agent.
-While Claude answers, sending is greyed out. The field stays usable for typing.</p>
+While Claude answers, you can still send a message to help it or correct its course, without stopping it.
+Write it in the prompt, then press <em>Send</em> (or its shortcut).
+Claude reads it after the action it is doing, with the result of that action.
+If it was writing its last answer, it answers your message right after.
+WxClaude says &quot;Message given to Claude, who will read it after its current action.&quot;, then &quot;Claude has read your message.&quot; when Claude takes it.
+The button <em>Send with the alternative agent</em> stays greyed during an answer: the message goes to the agent that is answering.
+<em>Send</em> is also greyed while a local model is being loaded.</p>
+<p>To stop Claude at once instead, use <em>Interrupt Claude</em>, then send your message.</p>
 <p>The <em>Interrupt Claude</em> button stops the answer and the programs started by Claude.
 It is only active during an answer.</p>
 <h3>Activity</h3>
@@ -216,7 +230,13 @@ With LM Studio, WxClaude can load the model of each message itself: in the form 
 <p>Before each message, WxClaude then checks that the chosen model is loaded.
 If it is not, it looks whether there is enough memory left next to the models already loaded; if not, it unloads them, then it loads the right model.
 WxClaude says it: &quot;Not enough memory: unloading…&quot;, then &quot;Loading the model…, please wait&quot;.
-The first message after a change of model therefore waits for the loading, which can take a few minutes for a big model.</p>
+The first message after a change of model therefore waits for the loading, which can take a few minutes for a big model.
+Meanwhile, every 10 seconds, WxClaude says how far the loading is, in the status bar and in the Activity field:</p>
+<ul>
+<li>with LM Studio, the percentage and the time left, for example &quot;Loading qwen4: 45 %, 12 s elapsed, about 15 s left&quot;;</li>
+<li>with a llama.cpp server, which gives no percentage, the time spent and how long the last load of the same model took, for example &quot;Loading qwen4: 12 s elapsed; the last load took 20 s&quot;.</li>
+</ul>
+<p>At the end, it says &quot;Model qwen4 loaded in 23 s.&quot;.</p>
 <ul>
 <li>The names of the models of the provider are the names in LM Studio, for example <code>qwen3.5-122b-a10b-claudecode</code>.</li>
 <li>The variable <code>CLAUDE_CODE_MAX_CONTEXT_TOKENS</code> of the provider gives the size of the context the model is loaded with, for example 131072.</li>
@@ -232,6 +252,18 @@ WxClaude can start it too: in the form of the provider, choose &quot;llama.cpp s
 <li>Before loading a model of LM Studio, WxClaude stops the server it started. It also stops it when you quit WxClaude.</li>
 <li>WxClaude never stops a server you started yourself.</li>
 </ul>
+<h4>A local model that works for a long time</h4>
+<p>Claude Code gives up an answer when the server sends nothing for 5 minutes, and it stops a command after 2 minutes (10 at most).
+A slow local model, or one that reads a long context, can thus stop in the middle of its work.
+In the form of the provider, give these variables a value in milliseconds, for example 86400000 for 24 hours:</p>
+<ul>
+<li><code>API_TIMEOUT_MS</code>: the wait for the answer of the server;</li>
+<li><code>CLAUDE_STREAM_IDLE_TIMEOUT_MS</code>: the wait without any data from the server;</li>
+<li><code>BASH_DEFAULT_TIMEOUT_MS</code>: the time of a command when the model gives none;</li>
+<li><code>BASH_MAX_TIMEOUT_MS</code>: the longest time the model may give a command.</li>
+</ul>
+<p>They apply to this provider only: Claude keeps the usual limits.
+The llama.cpp server has its own limit too, one hour: add <code>--timeout 86400</code> to its command.</p>
 <p>Then just open WxClaude normally: in the Agent dialog (Ctrl+Shift+A), you choose Claude on your plan, the Agent SDK on the API credits, or one of your local models.</p>
 <h3>Protection of API keys</h3>
 <p>The authorization keys of the providers are encrypted with your Windows account.

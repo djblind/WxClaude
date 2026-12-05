@@ -7,8 +7,10 @@ the message is not loaded, the method looks whether there is room for it next to
 are; if not, it unloads them first; then it loads it. This replaces the scripts that had to be run
 before starting WxClaude, one per model.
 
-LM Studio is loaded through its own API (``/api/v1/models``, ``load``, ``unload``); a llama.cpp
-server, which serves one model, is started with the command of the provider (``local_servers``).
+LM Studio is loaded through its own API (``/api/v1/models``, ``load``, ``unload``), except the
+loading itself on this computer, done with its command ``lms load``, which tells how far it is
+(``lms_load``); a llama.cpp server, which serves one model, is started with the command of the
+provider (``local_servers``).
 For LM Studio, The memory a model needs is the estimate of its command ``lms`` (``load
 --estimate-only``); the memory free is the memory of the computer that Windows says is available
 plus the free memory of the NVIDIA cards (``nvidia-smi``). When either cannot be known, the other
@@ -20,7 +22,6 @@ import atexit
 import ctypes
 import json
 import re
-import shutil
 import subprocess
 import sys
 import threading
@@ -31,10 +32,17 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 from http.client import HTTPException
-from pathlib import Path
 from typing import ClassVar
 
 from wxclaude.core.config import local_servers
+from wxclaude.core.config.lms_load import (
+    LOAD_TIMEOUT_SECONDS,
+    Percent,
+    is_this_computer,
+    lms_command,
+    lms_load,
+    no_percent,
+)
 from wxclaude.core.config.provider_methods import Opener, default_open, origin_of
 from wxclaude.core.errors import ModelLoadError
 from wxclaude.i18n import N_, _
@@ -49,7 +57,6 @@ UNLOADING = "unload"  # the steps told while a model is prepared
 LOADING = "load"
 LIST_TIMEOUT_SECONDS = 15.0
 _EXIT_TIMEOUT_SECONDS = 5.0  # when WxClaude ends: it must not hang
-LOAD_TIMEOUT_SECONDS = 900.0  # a big model read from the disk takes minutes
 _COMMAND_TIMEOUT_SECONDS = 120.0
 _POLL_SECONDS = 1.0
 _MAX_ANSWER_BYTES = 2_000_000
@@ -61,6 +68,25 @@ _UNITS = {"gib": _GIB, "gb": 10**9, "mib": 1024**2, "mb": 10**6}
 
 #: Told before each step: the step (``UNLOADING`` or ``LOADING``) and the models it is about.
 type Report = Callable[[str, list[str]], None]
+#: Loads a model of LM Studio telling how far it is (``lms_load``); False when it cannot be used.
+type Loader = Callable[[str, int | None, Percent], bool]
+
+
+class ProgressReport(ABC):
+    """A report that is also told how far a loading is (``load_watch.LoadWatch``)."""
+
+    @abstractmethod
+    def __call__(self, action: str, models: list[str]) -> None:
+        """A step: ``UNLOADING`` or ``LOADING``, and the models it is about."""
+
+    @abstractmethod
+    def percent(self, value: int) -> None:
+        """How far the loading is, in percent."""
+
+
+def percent_of(report: Report) -> Percent:
+    """Where to tell how far a loading is: the report, when it wants to know."""
+    return report.percent if isinstance(report, ProgressReport) else no_percent
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,7 +116,8 @@ class LoadingMethod(ABC):
     ) -> None:
         """Make sure ``model`` is loaded on the server at ``base_url`` (with ``context_length``
         tokens of context when it is given), unloading what must be; ``command`` starts the
-        server, for the methods that start one. Raises ``ModelLoadError`` with a message for the
+        server, for the methods that start one. A ``ProgressReport`` is also told how far the
+        loading is, by the methods that know it. Raises ``ModelLoadError`` with a message for the
         user."""
 
 
@@ -172,16 +199,6 @@ def _free_video_memory() -> int:
         if line.strip().isdigit():
             total += int(line.strip()) * 1024**2
     return total
-
-
-def lms_command() -> str | None:
-    """The command ``lms`` of LM Studio: in the PATH, else where LM Studio puts it."""
-    found = shutil.which("lms")
-    if found:
-        return found
-    name = "lms.exe" if sys.platform == "win32" else "lms"
-    candidate = Path.home() / ".lmstudio" / "bin" / name
-    return str(candidate) if candidate.is_file() else None
 
 
 def parse_estimate(output: str) -> int | None:
@@ -266,8 +283,10 @@ class LmStudioLoading(LoadingMethod):
         memory: Callable[[], int | None] = available_memory,
         estimate: Callable[[str, int | None], int | None] = lms_estimate,
         start_server: Callable[[], bool] = start_lms_server,
+        loader: Loader | None = None,
     ) -> None:
         self._open = opener
+        self._loader = loader  # None: the API, which does not tell how far it is
         self._memory = memory
         self._estimate = estimate
         self._start_server = start_server
@@ -298,6 +317,8 @@ class LmStudioLoading(LoadingMethod):
             report(UNLOADING, [entry.key for entry in others])
             self.unload_all(origin, others)
         report(LOADING, [model])
+        if self._loaded_with_lms(origin, model, context_length, report):
+            return
         body: dict[str, object] = {"model": model, "parallel": 1}
         if context_length:
             body["context_length"] = context_length
@@ -340,6 +361,15 @@ class LmStudioLoading(LoadingMethod):
         return names
 
     # -- inside ---------------------------------------------------------------------------
+
+    def _loaded_with_lms(
+        self, origin: str, model: str, context_length: int | None, report: Report
+    ) -> bool:
+        """Was ``model`` loaded with ``lms load``, which tells how far it is? Only on this
+        computer; False when it cannot be used (the API then loads it)."""
+        if self._loader is None or not is_this_computer(origin):
+            return False
+        return self._loader(model, context_length, percent_of(report))
 
     def _loaded_without_start(self, origin: str) -> list[LoadedModel]:
         """The models LM Studio holds, without starting its server when it does not answer."""
@@ -507,7 +537,11 @@ class LlamaServerLoading(LoadingMethod):
 # -- the registry ---------------------------------------------------------------------------------
 
 #: The methods, in the order of the list of the form. A method is added here.
-LOADING_METHODS: tuple[LoadingMethod, ...] = (NoLoading(), LmStudioLoading(), LlamaServerLoading())
+LOADING_METHODS: tuple[LoadingMethod, ...] = (
+    NoLoading(),
+    LmStudioLoading(loader=lms_load),
+    LlamaServerLoading(),
+)
 
 
 def unload_used_models() -> list[str]:

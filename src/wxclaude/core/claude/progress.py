@@ -8,7 +8,9 @@ from wxclaude.core.claude.events import (
     AssistantText,
     Compacted,
     McpServer,
+    ModelLoaded,
     ModelLoading,
+    ModelLoadProgress,
     PermissionDenied,
     RunEvent,
     Thinking,
@@ -46,11 +48,45 @@ def progress_for(event: RunEvent) -> Progress | None:
         return Progress(Announce.CLAUDE_ANSWERING)
     if isinstance(event, PermissionDenied) and event.reason_type != "hook":
         return Progress(Announce.PERMISSION_DENIED, {"tool": event.tool_name})
-    if isinstance(event, ModelLoading):
-        unloading = event.action == UNLOADING
-        announce = Announce.MODEL_UNLOADING if unloading else Announce.MODEL_LOADING
-        return Progress(announce, {"models": ", ".join(event.models)})
+    if isinstance(event, ModelLoading | ModelLoadProgress | ModelLoaded):
+        return loading_progress(event)
     return None
+
+
+def loading_progress(event: ModelLoading | ModelLoadProgress | ModelLoaded) -> Progress:
+    """What is said of the preparation of the model of a local server."""
+    if isinstance(event, ModelLoadProgress):
+        return load_progress(event)
+    if isinstance(event, ModelLoaded):
+        return Progress(
+            Announce.MODEL_LOADED, {"model": event.model, "seconds": wait_text(event.seconds)}
+        )
+    unloading = event.action == UNLOADING
+    announce = Announce.MODEL_UNLOADING if unloading else Announce.MODEL_LOADING
+    return Progress(announce, {"models": ", ".join(event.models)})
+
+
+def wait_text(seconds: float) -> str:
+    """``12 s`` or ``1 min 20 s``: a time of loading, to the second."""
+    whole = max(0, round(seconds))
+    minutes, rest = divmod(whole, 60)
+    if minutes:
+        return _("{minutes} min {seconds} s").format(minutes=minutes, seconds=rest)
+    return _("{seconds} s").format(seconds=rest)
+
+
+def load_progress(event: ModelLoadProgress) -> Progress:
+    """How far the loading of a model is: the percentage and the time left when the method
+    tells it, else the time of the last load of the model, else only the time spent."""
+    values: dict[str, object] = {"model": event.model, "elapsed": wait_text(event.elapsed)}
+    if event.percent:  # 0 tells nothing of the time left
+        left = event.elapsed * (100 - event.percent) / event.percent
+        values.update(percent=event.percent, left=wait_text(left))
+        return Progress(Announce.MODEL_LOAD_PERCENT, values)
+    if event.expected is not None:
+        values["expected"] = wait_text(event.expected)
+        return Progress(Announce.MODEL_LOAD_EXPECTED, values)
+    return Progress(Announce.MODEL_LOAD_ELAPSED, values)
 
 
 def retry_progress(event: ApiRetry) -> Progress:

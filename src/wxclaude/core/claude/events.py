@@ -202,6 +202,34 @@ class ModelLoading:
 
 
 @dataclass(frozen=True, slots=True)
+class ModelLoadProgress:
+    """A model is still loading (``load_watch``): the seconds since it started, the seconds its
+    last load took (None the first time), and how far it is when the method knows it."""
+
+    model: str
+    elapsed: float
+    expected: float | None = None
+    percent: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ModelLoaded:
+    """The model of the message is loaded, in ``seconds``."""
+
+    model: str
+    seconds: float
+
+
+@dataclass(frozen=True, slots=True)
+class PromptTaken:
+    """The CLI took a message of the user (a ``user`` line with ``isReplay``, written because it
+    is started with ``--replay-user-messages``): the prompt of the run, or a message added while
+    Claude answers, once Claude reads it."""
+
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
 class GaugesRead:
     """The end of a reading of the gauges (``/usage``); ``windows`` is empty when it failed."""
 
@@ -225,4 +253,7 @@ RunEvent = (
     | TurnEnded
     | GaugesRead
     | ModelLoading
+    | ModelLoadProgress
+    | ModelLoaded
+    | PromptTaken
 )

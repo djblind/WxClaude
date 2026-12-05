@@ -9,6 +9,7 @@ from wxclaude.core.claude.events import (
     ContextSize,
     McpServer,
     PermissionDenied,
+    PromptTaken,
     RateLimit,
     RateWindow,
     SessionInit,
@@ -149,6 +150,15 @@ def test_tool_results() -> None:
     }
     assert _parse(entry) == [ToolResult("t", True)]
     assert _parse({"type": "user", "message": {"content": "plain"}}) == []
+
+
+def test_a_message_the_cli_takes_is_sent_back_as_a_replay() -> None:
+    plain = {"type": "user", "isReplay": True, "message": {"role": "user", "content": "Go ✓"}}
+    assert _parse(plain) == [PromptTaken("Go ✓")]
+    blocks = [{"type": "text", "text": "a"}, {"type": "image"}, {"type": "text", "text": "b"}]
+    assert _parse({"type": "user", "isReplay": True, "message": {"content": blocks}}) == [
+        PromptTaken("a\nb")
+    ]
 
 
 def test_rate_limit() -> None:

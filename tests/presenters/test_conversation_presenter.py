@@ -140,9 +140,11 @@ def _presenters(
     busy: list[bool] | None = None,
     entered: list[str] | None = None,
     start: Callable[[str, Agent], bool] = lambda text, agent: True,
+    adding: dict[str, Callable[..., object]] | None = None,
 ) -> tuple[ConversationPresenter, FakeScreen, WorkspacePresenter, Settings]:
     """``entered`` collects the workspaces and conversations that became the current one;
-    ``start`` is what starting Claude on a message does."""
+    ``start`` is what starting Claude on a message does; ``adding`` gives the links that add a
+    message to an answer (``answering``, ``can_add``, ``add``)."""
     files = files or FakeClaudeFiles()
     settings = Settings.load(tmp_path / "config" / "settings.json")
     screen = FakeScreen()
@@ -162,6 +164,7 @@ def _presenters(
         is_busy=lambda: bool(busy),
         start=start,
         entered=lambda name: log.append(f"conversation {name}"),
+        **(adding or {}),  # type: ignore[arg-type]
     )
     conversations = ConversationPresenter(screen, shared, workspaces, window)
     holder.append(conversations)
@@ -628,6 +631,74 @@ def test_nothing_is_sent_without_a_conversation(tmp_path: Path) -> None:
     conversations, screen, _workspaces, _settings = _presenters(tmp_path, start=start)
     conversations.send("Hello", alternative=False)
     assert sent == []
+    assert screen.calls == []
+
+
+def _adding(
+    tmp_path: Path, *, can_add: bool = True, taken: bool = True, same: bool = True
+) -> tuple[ConversationPresenter, FakeScreen, list[str], list[tuple[str, Agent]]]:
+    """Claude answers a message of the current conversation (or of another one, ``same`` False);
+    the messages added to it, and the ones started."""
+    added: list[str] = []
+    sent: list[tuple[str, Agent]] = []
+    holder: list[ConversationPresenter] = []
+
+    def add(text: str) -> bool:
+        added.append(text)
+        return taken
+
+    def start(text: str, agent: Agent) -> bool:
+        sent.append((text, agent))
+        return True
+
+    conversations, screen, _workspaces, _settings = _presenters(
+        tmp_path,
+        busy=[True],
+        start=start,
+        adding={
+            "answering": lambda: holder[0].conversation_id if same else "other",
+            "can_add": lambda: can_add,
+            "add": add,
+        },
+    )
+    holder.append(conversations)
+    conversations.start_new("Notes")
+    screen.calls.clear()
+    return conversations, screen, added, sent
+
+
+def test_while_claude_answers_send_adds_the_message_to_the_answer(tmp_path: Path) -> None:
+    conversations, screen, added, sent = _adding(tmp_path)
+    assert not conversations.can_send
+    assert conversations.can_add
+    conversations.send("  Look there \n", alternative=False)
+    assert added == ["Look there"]
+    assert sent == []
+    assert screen.calls == ["clear prompt", "focus view"]
+
+
+def test_no_message_is_added_with_the_alternative_agent(tmp_path: Path) -> None:
+    conversations, screen, added, sent = _adding(tmp_path)
+    conversations.send("Look there", alternative=True)
+    assert (added, sent, screen.calls) == ([], [], [])
+
+
+@pytest.mark.parametrize(
+    "case", [{"can_add": False}, {"same": False}], ids=["cannot add", "other conversation"]
+)
+def test_no_message_is_added_when_the_answer_cannot_take_it(
+    tmp_path: Path, case: dict[str, bool]
+) -> None:
+    conversations, screen, added, _sent = _adding(tmp_path, **case)
+    assert not conversations.can_add
+    conversations.send("Look there", alternative=False)
+    assert (added, screen.calls) == ([], [])
+
+
+def test_a_message_that_could_not_be_added_keeps_the_prompt(tmp_path: Path) -> None:
+    conversations, screen, added, _sent = _adding(tmp_path, taken=False)
+    conversations.send("Look there", alternative=False)
+    assert added == ["Look there"]
     assert screen.calls == []
 
 

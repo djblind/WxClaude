@@ -37,6 +37,15 @@ msgstr "Envoyer avec l'agent &alternatif ({shortcut})"
 msgid "Send with the &alternative agent"
 msgstr "Envoyer avec l'agent &alternatif"
 
+msgid "Attach fi&les…"
+msgstr "&Joindre des fichiers…"
+
+msgid "Attach &files…"
+msgstr "Joindre des &fichiers…"
+
+msgid "Files to attach to the message"
+msgstr "Fichiers à joindre au message"
+
 msgid "&Interrupt Claude"
 msgstr "&Interrompre Claude"
 
@@ -776,6 +785,15 @@ msgstr "{name} a répondu."
 
 msgid "Interrupting {name}."
 msgstr "Interruption de {name}."
+
+msgid "Message given to {name}, who will read it after its current action."
+msgstr "Message transmis à {name}, qui le lira après son action en cours."
+
+msgid "{name} has read your message."
+msgstr "{name} a lu votre message."
+
+msgid "{name} cannot take this message.\n{error}"
+msgstr "{name} ne peut pas recevoir ce message.\n{error}"
 
 msgid "{name} was interrupted."
 msgstr "Réponse de {name} interrompue."
@@ -2298,3 +2316,21 @@ msgstr "Effacer définitivement la conversation incognito « {name} » ?"
 
 msgid "Each new conversation is &incognito: Claude has no memory in it, and it is erased once you leave it"
 msgstr "Chaque nouvelle conversation est &incognito : Claude n'y a pas de mémoire, et elle est effacée quand vous la quittez"
+
+msgid "LM Studio could not load {model}. {detail}"
+msgstr "LM Studio n'a pas pu charger {model}. {detail}"
+
+msgid "{minutes} min {seconds} s"
+msgstr "{minutes} min {seconds} s"
+
+msgid "Loading {model}: {percent} %, {elapsed} elapsed, about {left} left."
+msgstr "Chargement de {model} : {percent} %, {elapsed} écoulées, encore environ {left}."
+
+msgid "Loading {model}: {elapsed} elapsed; the last load took {expected}."
+msgstr "Chargement de {model} : {elapsed} écoulées ; le dernier chargement a pris {expected}."
+
+msgid "Loading {model}: {elapsed} elapsed."
+msgstr "Chargement de {model} : {elapsed} écoulées."
+
+msgid "Model {model} loaded in {seconds}."
+msgstr "Modèle {model} chargé en {seconds}."

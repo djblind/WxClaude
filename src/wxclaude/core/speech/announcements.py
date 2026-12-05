@@ -211,8 +211,23 @@ class Announce(enum.Enum):
     CLAUDE_USING_TOOL_TO_RUN = (PROGRESS, N_("{name} uses the tool {tool} to run {target}."))
     CLAUDE_ANSWERING = (PROGRESS, N_("{name} is answering."))
     CLAUDE_INTERRUPTING = (PROGRESS, N_("Interrupting {name}."))
+    MESSAGE_ADDED = (
+        PROGRESS,
+        N_("Message given to {name}, who will read it after its current action."),
+    )
+    MESSAGE_TAKEN = (PROGRESS, N_("{name} has read your message."))
     MODEL_UNLOADING = (PROGRESS, N_("Not enough memory: unloading {models}."))
     MODEL_LOADING = (PROGRESS, N_("Loading the model {models}, please wait."))
+    MODEL_LOAD_PERCENT = (
+        PROGRESS,
+        N_("Loading {model}: {percent} %, {elapsed} elapsed, about {left} left."),
+    )
+    MODEL_LOAD_EXPECTED = (
+        PROGRESS,
+        N_("Loading {model}: {elapsed} elapsed; the last load took {expected}."),
+    )
+    MODEL_LOAD_ELAPSED = (PROGRESS, N_("Loading {model}: {elapsed} elapsed."))
+    MODEL_LOADED = (PROGRESS, N_("Model {model} loaded in {seconds}."))
     SERVER_RETRY = (
         PROGRESS,
         N_(

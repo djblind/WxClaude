@@ -13,6 +13,7 @@ from wxclaude.core.claude.events import (
     AssistantText,
     PermissionExpired,
     PermissionRequest,
+    PromptTaken,
     RateLimit,
     RateWindow,
     RunEvent,
@@ -39,7 +40,7 @@ from wxclaude.core.config.providers import ENGINE_SDK, Provider, ProviderStore
 from wxclaude.core.config.settings import Settings
 from wxclaude.core.config.workspace_stats import WorkspaceStats
 from wxclaude.core.conversation.messages import Message, Usage
-from wxclaude.core.errors import SessionReadError
+from wxclaude.core.errors import RunnerError, SessionReadError
 from wxclaude.core.speech.announcements import Announce, AnnouncementCenter
 from wxclaude.presenters.run_presenter import RunLinks, RunPresenter
 from wxclaude.presenters.shared import Shared
@@ -120,9 +121,20 @@ class FakeRunner(ClaudeRunner):
         self.requests: list[RunRequest] = []
         self.answered: list[dict[str, list[str]]] = []  # answers to structured questions
         self.interrupts = 0
+        self.added: list[str] = []  # messages added while Claude answers
+        self.takes_messages = True  # False: the CLI can no longer take one
 
     def start(self, request: RunRequest, on_event: Callable[[RunEvent], None]) -> None:
         self.requests.append(request)
+
+    @property
+    def can_add_message(self) -> bool:
+        return self.takes_messages
+
+    def add_message(self, text: str) -> None:
+        if not self.takes_messages:
+            raise RunnerError("Claude is not waiting for an answer.")
+        self.added.append(text)
 
     def interrupt(self) -> None:
         self.interrupts += 1
@@ -320,6 +332,49 @@ def test_the_first_message_of_a_branch_names_the_conversation_it_comes_from(
         "parent-id",
     )
     assert request.name == "Notes"
+
+
+def test_a_message_added_while_claude_answers_is_shown_given_then_said_read(
+    tmp_path: Path,
+) -> None:
+    view = FakeView()
+    presenter, runner = _presenter(view, tmp_path)
+    assert not presenter.can_add  # nothing is answered
+    assert presenter.start("hello", Settings.load(None).default_agent)
+    assert presenter.can_add
+    assert presenter.add("Look there")
+    assert runner.added == ["Look there"]
+    assert [m.text for m in view.messages] == ["hello", "Look there"]
+    assert view.said[-1] == (Announce.MESSAGE_ADDED, {"name": "Claude"})
+    presenter.on_event(PromptTaken("hello"))  # the prompt of the run: nothing to say
+    assert view.announces()[-1] is Announce.MESSAGE_ADDED
+    presenter.on_event(PromptTaken("Look there"))
+    assert view.said[-1] == (Announce.MESSAGE_TAKEN, {"name": "Claude"})
+    presenter.on_event(PromptTaken("Look there"))  # already said
+    assert view.announces().count(Announce.MESSAGE_TAKEN) == 1
+
+
+def test_a_message_the_answer_cannot_take_any_more_is_reported(tmp_path: Path) -> None:
+    view = FakeView()
+    presenter, runner = _presenter(view, tmp_path)
+    assert presenter.start("hello", Settings.load(None).default_agent)
+    runner.takes_messages = False
+    assert not presenter.can_add
+    assert not presenter.add("Too late")
+    assert len(view.errors) == 1
+    assert [m.text for m in view.messages] == ["hello"]
+
+
+def test_the_start_of_the_answer_to_an_added_message_is_not_said_again(tmp_path: Path) -> None:
+    view = FakeView()
+    presenter, _runner = _presenter(view, tmp_path)
+    assert presenter.start("hello", Settings.load(None).default_agent)
+    init = SessionInit("s", "claude-fake", "plan")  # not the mode asked: it is said
+    presenter.on_event(init)
+    said = list(view.said)
+    assert said
+    presenter.on_event(init)  # a message added after the last answer gets its own turn
+    assert view.said == said
 
 
 def _ended(presenter: RunPresenter, duration_ms: int, cost: float | None = None) -> None:

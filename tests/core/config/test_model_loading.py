@@ -4,6 +4,7 @@ import io
 import json
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 
 import pytest
 
@@ -14,6 +15,7 @@ from wxclaude.core.config.model_loading import (
     UNLOADING,
     LmStudioLoading,
     NoLoading,
+    ProgressReport,
     loading_method,
     parse_estimate,
 )
@@ -251,3 +253,68 @@ def test_lm_studio_gone_at_the_end_is_not_an_error_and_is_not_started() -> None:
     server.down = True
     assert loading.unload_used() == []
     assert started == []
+
+
+class PercentSteps(ProgressReport):
+    """Steps that also want to know how far the loading is."""
+
+    def __init__(self) -> None:
+        self.said: list[tuple[str, list[str]]] = []
+        self.told: list[int] = []
+
+    def __call__(self, action: str, models: list[str]) -> None:
+        self.said.append((action, models))
+
+    def percent(self, value: int) -> None:
+        self.told.append(value)
+
+
+class FakeLoader:
+    """Stands for ``lms load``: says how far it is, or that it cannot be used."""
+
+    def __init__(self, *, usable: bool = True) -> None:
+        self.usable = usable
+        self.asked: list[tuple[str, int | None]] = []
+
+    def __call__(self, model: str, context: int | None, percent: Callable[[int], None]) -> bool:
+        self.asked.append((model, context))
+        if self.usable:
+            percent(50)
+            percent(100)
+        return self.usable
+
+
+def test_on_this_computer_the_model_is_loaded_with_lms_which_tells_how_far_it_is() -> None:
+    server = FakeLmStudio()
+    loader = FakeLoader()
+    steps = PercentSteps()
+    loading = LmStudioLoading(server, lambda: GIB, lambda m, c: GIB, lambda: False, loader)
+    loading.prepare(BASE, "big", 131072, steps)
+    assert loader.asked == [("big", 131072)]
+    assert steps.told == [50, 100]
+    assert "/api/v1/models/load" not in server.paths
+
+
+def test_without_lms_the_api_loads_the_model() -> None:
+    server = FakeLmStudio()
+    loader = FakeLoader(usable=False)
+    LmStudioLoading(server, lambda: GIB, lambda m, c: GIB, lambda: False, loader).prepare(
+        BASE, "big", 131072, Steps()
+    )
+    assert server.paths[-1] == "/api/v1/models/load"
+
+
+def test_lms_is_not_used_for_the_lm_studio_of_another_computer() -> None:
+    loader = FakeLoader()
+    other = "http://192.168.1.20:1234"
+    server = FakeLmStudio()
+
+    def opener(request: urllib.request.Request, timeout: float) -> FakeResponse:
+        request.full_url = request.full_url.replace(other, BASE)
+        return server(request, timeout)
+
+    LmStudioLoading(opener, lambda: GIB, lambda m, c: GIB, lambda: False, loader).prepare(
+        other, "big", None, Steps()
+    )
+    assert loader.asked == []
+    assert server.paths[-1] == "/api/v1/models/load"

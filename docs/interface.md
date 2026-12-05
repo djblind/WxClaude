@@ -12,9 +12,24 @@
   (right click, Applications key, Shift+F10) has *Cut*, *Copy* and *Paste* (greyed when they do not
   apply), then *Modify the agent…*, the same as in the Conversation menu, with its current shortcut
   shown; the field itself is plain text.
+- *Attach files…* (access key Alt+L; *Joindre des fichiers…*, Alt+J, in French), the first button
+  after the prompt, and the same item in the context menu of the prompt (before *Modify the
+  agent…*): a choice of files of Windows, several at once, opened in the workspace. Their paths are
+  written in the prompt at the caret, each as `@"<path>"` with a space around, so the user hears
+  them and removes one by erasing its text; the CLI gives the files to the model with the message,
+  an image as an image (`claude-cli.md`, "Files in a prompt"). Then the focus comes back to the
+  prompt, the caret after the paths. Greyed when the prompt is.
 - Buttons: *Send*, *Send with the alternative agent* (their labels show the current shortcuts) and
   *Interrupt Claude* (active only while Claude is answering; it also stops the programs Claude
-  started). While Claude answers, Send is greyed; the prompt field stays usable.
+  started). While Claude answers, *Send* (and its shortcut) gives the message to Claude without
+  stopping it: Claude reads it after its current action (with the result of that action), or
+  answers it once its answer ends if no action is left (`claude-cli.md`, "Running it"). The message
+  joins the conversation at once, "Message given to Claude, who will read it after its current
+  action." is said, then "Claude has read your message." when Claude takes it; the prompt is
+  emptied and the focus goes as for any sent message (`focus.md`, rule B). It goes only to the
+  conversation being answered, with its agent: *Send with the alternative agent* stays greyed, and
+  so is *Send* while the model is loaded, in another conversation, and with a provider that uses
+  the Agent SDK. The prompt field stays usable.
 - **Activity** (access key Alt+Y; *Activité*, Alt+T, in French): a read-only field after the buttons in the
   Tab order, that shows what Claude does while it answers, one line per action: the tool and what it
   works on (`Claude: Bash python -I verif.py`, `Claude: Read D:f4\SUIVI_FF4.txt`), the text Claude
@@ -22,7 +37,9 @@
   a failed tool (`Claude: the tool Bash failed.`), the launch of a subagent (`Claude launches the
   subagent traducteur: Translate dial_zh_03`) and then what that subagent does and says
   (`Subagent traducteur: Write dial_zh_03.json`). The text of a subagent is only there, not in the
-  conversation: the subagent gives its result to Claude. The name is the one of the provider of the
+  conversation: the subagent gives its result to Claude. Before the answer, the loading of the model
+  of a local server and, every 10 seconds, how far it is (`Loading big: 45 %, 12 s elapsed, about 15 s
+  left.`), then `Model big loaded in 23 s.` (`providers.md`, "Model loading"). The name is the one of the provider of the
   agent, as in the announcements. Nothing is said: the field is read when the user goes to it; a line
   added never moves the focus nor the caret.
 - **Following a file** (*Tools > Follow a file…*, *Stop following the files*): for a long work that
@@ -544,7 +561,8 @@ Claude are then offered. A provider that was deleted shows as Claude. See `provi
   a list box *Variable* (a classic list, one line selected, all its lines visible) and a field *Value*: the list holds one line per variable, written `Small model =
   deepseek-v4-flash`: the four models (*Small*, *Medium*, *Large* and *Largest model*; an empty one takes
   the weakest model given, one is enough; the first three also stand for `haiku`, `sonnet` and `opus`),
-  then the variables of the CLI the provider can set (`API_TIMEOUT_MS`, `CLAUDE_CODE_MAX_CONTEXT_TOKENS`,
+  then the variables of the CLI the provider can set (`API_TIMEOUT_MS`, `CLAUDE_STREAM_IDLE_TIMEOUT_MS`, `BASH_DEFAULT_TIMEOUT_MS`,
+  `BASH_MAX_TIMEOUT_MS`, `CLAUDE_CODE_MAX_CONTEXT_TOKENS`,
   `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` (1 to 100), `CLAUDE_CODE_MAX_OUTPUT_TOKENS`: a closed list, whole numbers; empty means not set: `providers.md`). The field *Value* holds the value of
   the selected line (its name says which: *Value of API_TIMEOUT_MS*) and a read-only field *Explanation*
   says what the line does. The line follows the value when the field is left, not at each key, so a screen

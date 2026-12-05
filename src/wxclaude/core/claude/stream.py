@@ -14,6 +14,7 @@ from wxclaude.core.claude.events import (
     McpServer,
     PermissionDenied,
     PermissionRequest,
+    PromptTaken,
     RateLimit,
     RateWindow,
     RunEvent,
@@ -47,6 +48,18 @@ def _usage(raw: object) -> Usage | None:
         _int(raw.get("output_tokens")) or 0,
         _int(raw.get("cache_creation_input_tokens")) or 0,
         _int(raw.get("cache_read_input_tokens")) or 0,
+    )
+
+
+def _prompt_text(content: object) -> str:
+    """The text of a prompt: a string, or the text blocks of a list."""
+    if isinstance(content, str):
+        return content
+    blocks = content if isinstance(content, list) else []
+    return "\n".join(
+        _text(block.get("text"))
+        for block in blocks
+        if isinstance(block, dict) and block.get("type") == "text"
     )
 
 
@@ -146,6 +159,8 @@ def _assistant(entry: dict[str, object]) -> list[RunEvent]:
 def _user(entry: dict[str, object]) -> list[RunEvent]:
     message = entry.get("message")
     content = message.get("content") if isinstance(message, dict) else None
+    if entry.get("isReplay"):  # a message of the user, taken by the CLI
+        return [PromptTaken(_prompt_text(content))]
     parent = _text(entry.get("parent_tool_use_id"))
     return [
         ToolResult(_text(block.get("tool_use_id")), bool(block.get("is_error")), parent)

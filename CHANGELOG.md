@@ -6,6 +6,20 @@ Every version of WxClaude and what changed in it, newest first. The rules for ve
 
 ## Unreleased
 
+- Added: while the model of a local server loads, WxClaude says every 10 seconds how far it is, in
+  the status bar and in the Activity field: the percentage and the time left with LM Studio, the
+  time spent and how long the last load took with a llama.cpp server. At the end it says how long
+  the loading took.
+- Added: the button *Attach files…* after the prompt (also in its context menu). The files chosen
+  are written in the prompt as `@"path"`, and Claude Code gives them to the model with the message:
+  an image as an image, for the models that can see.
+- Added: a message can be sent while Claude answers, to help it or correct its course without
+  stopping it. Claude reads it after its current action, or answers it right after its last answer.
+  WxClaude says when the message is given, then when Claude has read it.
+- Added: three more variables in the form of a provider, for a slow local model that must not be
+  stopped: `CLAUDE_STREAM_IDLE_TIMEOUT_MS` (Claude Code gave up an answer after 5 minutes without
+  any data from the server), `BASH_DEFAULT_TIMEOUT_MS` and `BASH_MAX_TIMEOUT_MS` (a command was
+  stopped after 2 minutes, or 10 at most). Claude keeps the usual limits.
 - Added: incognito conversations, chosen in the Preferences, page Workspace (*Each new conversation
   is incognito*). Claude has no memory in them (it neither reads nor writes its notes on you), and
   what Claude Code keeps of one is erased for good, without the Recycle Bin, once you leave it:

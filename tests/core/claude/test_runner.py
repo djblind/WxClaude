@@ -8,6 +8,7 @@ import pytest
 from wxclaude.core.claude.events import (
     AssistantText,
     PermissionDenied,
+    PromptTaken,
     RunEvent,
     SessionInit,
     ToolUsed,
@@ -165,6 +166,57 @@ def test_only_one_message_runs_at_a_time(tmp_path: Path, monkeypatch: pytest.Mon
     finally:
         runner.interrupt()
         collector.wait()
+
+
+def _wait_for(collector: Collector, kind: type) -> None:
+    while not any(isinstance(e, kind) for e in collector.events):
+        assert not collector.done.is_set(), "the run ended before"
+        threading.Event().wait(0.05)
+
+
+def test_the_cli_is_asked_to_say_when_it_takes_a_message(tmp_path: Path) -> None:
+    assert "--replay-user-messages" in build_arguments(_request(tmp_path), StdioChannel())
+
+
+def test_a_message_added_during_an_action_is_read_in_the_same_turn(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_CLAUDE", "added")
+    collector = Collector()
+    runner = _runner()
+    assert not runner.can_add_message  # nothing runs
+    runner.start(_request(tmp_path), collector)
+    _wait_for(collector, ToolUsed)
+    assert runner.can_add_message
+    runner.add_message("Look in the other folder ✓")
+    collector.wait()
+    taken = [e.text for e in collector.events if isinstance(e, PromptTaken)]
+    assert taken == ["Hello ✓", "Look in the other folder ✓"]
+    texts = [e.text for e in collector.events if isinstance(e, AssistantText)]
+    assert texts == ["Echo: Hello ✓ + Look in the other folder ✓"]
+    assert collector.ended.exit_code == 0
+    assert not runner.can_add_message
+
+
+def test_a_message_added_after_the_last_action_is_answered_before_the_end(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_CLAUDE", "added_after")
+    collector = Collector()
+    runner = _runner()
+    runner.start(_request(tmp_path), collector)
+    _wait_for(collector, ToolUsed)
+    runner.add_message("And now?")
+    collector.wait()  # the input stayed open after the first result: the fake answered both
+    results = [e.text for e in collector.events if isinstance(e, TurnResult)]
+    assert results == ["Echo: Hello ✓", "Echo: And now?"]
+    assert collector.ended.exit_code == 0
+
+
+def test_no_message_can_be_added_once_the_run_ended(tmp_path: Path) -> None:
+    runner = _runner()
+    with pytest.raises(RunnerError):
+        runner.add_message("Too late")
 
 
 def test_a_missing_executable_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -144,8 +144,24 @@ Le prompt est le champ où vous écrivez votre message à Claude.
 Il peut contenir plusieurs lignes. Son menu contextuel est celui de Windows.
 Il est grisé tant qu'il n'y a pas de conversation active.
 
+Le bouton *Joindre des fichiers…* (Alt+J), juste après le prompt, donne des fichiers au modèle avec votre message : une image, un texte, un PDF…
+Il est aussi dans le menu contextuel du prompt.
+Il ouvre le choix de fichiers de Windows, dans le dossier de travail ; vous pouvez en choisir plusieurs.
+Leurs chemins s'écrivent dans le prompt, à l'endroit du curseur, sous la forme @"C:\dossier\image.png".
+Le focus revient ensuite dans le prompt : vous continuez votre message.
+Pour retirer un fichier, effacez son chemin.
+Une image n'est utile qu'avec un modèle qui sait les voir : Claude, oui ; pour un modèle local, il faut un modèle de vision, chargé avec son fichier d'images.
+
 Deux boutons envoient le message : l'un avec l'agent de la conversation, l'autre avec l'agent alternatif.
-Pendant que Claude répond, l'envoi est grisé. Le champ reste utilisable pour de la saisie.
+Pendant que Claude répond, vous pouvez quand même lui envoyer un message pour l'aider ou le corriger, sans l'arrêter.
+Écrivez-le dans le prompt, puis appuyez sur *Envoyer* (ou son raccourci).
+Claude le lit après l'action qu'il est en train de faire, avec le résultat de cette action.
+S'il écrivait sa dernière réponse, il répond à votre message juste après.
+WxClaude dit « Message transmis à Claude, qui le lira après son action en cours. », puis « Claude a lu votre message. » quand Claude le prend.
+Le bouton *Envoyer avec l'agent alternatif* reste grisé pendant une réponse : le message va à l'agent qui répond.
+*Envoyer* est aussi grisé pendant le chargement d'un modèle local.
+
+Pour arrêter Claude tout de suite à la place, utilisez *Interrompre Claude*, puis envoyez votre message.
 
 Le bouton *Interrompre Claude* arrête la réponse et les programmes lancés par Claude.
 Il n'est actif que pendant une réponse.
@@ -267,6 +283,11 @@ Avant chaque message, WxClaude vérifie alors que le modèle choisi est chargé.
 S'il ne l'est pas, il regarde s'il reste assez de mémoire à côté des modèles déjà chargés ; sinon, il les décharge, puis il charge le bon modèle.
 WxClaude l'annonce : « Pas assez de mémoire : déchargement de… », puis « Chargement du modèle…, patience ».
 Le premier message après un changement de modèle attend donc le chargement, qui peut prendre quelques minutes pour un gros modèle.
+Pendant ce temps, toutes les 10 secondes, WxClaude dit où en est le chargement, dans la barre d'état et dans le champ Activité :
+- avec LM Studio, le pourcentage et le temps qui reste, par exemple « Chargement de qwen4 : 45 %, 12 s écoulées, encore environ 15 s » ;
+- avec un serveur llama.cpp, qui ne donne pas de pourcentage, le temps écoulé et la durée du dernier chargement du même modèle, par exemple « Chargement de qwen4 : 12 s écoulées ; le dernier chargement a pris 20 s ».
+
+À la fin, il dit « Modèle qwen4 chargé en 23 s. ».
 
 - Les noms des modèles du fournisseur sont les noms de LM Studio, par exemple `qwen3.5-122b-a10b-claudecode`.
 - La variable `CLAUDE_CODE_MAX_CONTEXT_TOKENS` du fournisseur donne la taille du contexte avec laquelle le modèle est chargé, par exemple 131072.
@@ -282,6 +303,20 @@ WxClaude peut aussi le démarrer lui-même : dans le formulaire du fournisseur, 
 - Avant un message, si le serveur ne répond pas, WxClaude décharge les modèles de LM Studio pour libérer la carte graphique, démarre le serveur et attend qu'il soit prêt.
 - Avant de charger un modèle de LM Studio, WxClaude arrête le serveur qu'il a démarré. Il l'arrête aussi quand vous quittez WxClaude.
 - WxClaude n'arrête jamais un serveur que vous avez démarré vous-même.
+
+#### Un modèle local qui travaille longtemps
+
+Claude Code abandonne une réponse quand le serveur n'envoie rien pendant 5 minutes, et il arrête une commande après 2 minutes (10 au plus).
+Un modèle local lent, ou qui lit un long contexte, peut ainsi s'arrêter en plein travail.
+Dans le formulaire du fournisseur, donnez des valeurs en millisecondes à ces variables, par exemple 86400000 pour 24 heures :
+
+- `API_TIMEOUT_MS` : l'attente de la réponse du serveur ;
+- `CLAUDE_STREAM_IDLE_TIMEOUT_MS` : l'attente sans aucune donnée du serveur ;
+- `BASH_DEFAULT_TIMEOUT_MS` : la durée d'une commande quand le modèle n'en donne pas ;
+- `BASH_MAX_TIMEOUT_MS` : la durée la plus longue que le modèle peut donner à une commande.
+
+Elles ne valent que pour ce fournisseur : Claude garde les limites habituelles.
+Le serveur de llama.cpp a aussi sa limite, une heure : ajoutez `--timeout 86400` à sa commande.
 
 Il suffit alors d'ouvrir WxClaude normalement : dans la boîte de dialogue Agent (Ctrl+Maj+A), vous choisissez Claude sur votre abonnement, l'Agent SDK sur les crédits API, ou l'un de vos modèles locaux.
 

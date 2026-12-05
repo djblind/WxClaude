@@ -1,7 +1,15 @@
 import pytest
 
 from wxclaude.core.claude.activity import ActivityLog
-from wxclaude.core.claude.events import AssistantText, Thinking, ToolResult, ToolUsed
+from wxclaude.core.claude.events import (
+    AssistantText,
+    ModelLoaded,
+    ModelLoading,
+    ModelLoadProgress,
+    Thinking,
+    ToolResult,
+    ToolUsed,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -58,3 +66,17 @@ def test_a_line_is_not_repeated_and_a_new_message_forgets_the_subagents() -> Non
     log.line_for(ToolUsed("a1", "Agent", {"subagent_type": "chercheur"}), "Claude")
     log.start()
     assert log.line_for(AssistantText("x", "m", parent="a1"), "Claude") == "Subagent: x"
+
+
+def test_the_loading_of_the_model_and_how_far_it_is_are_shown() -> None:
+    log = ActivityLog()
+    lines = [
+        log.line_for(ModelLoading("load", ("big",)), "LM Studio"),
+        log.line_for(ModelLoadProgress("big", 10.0, 20.0), "LM Studio"),
+        log.line_for(ModelLoaded("big", 21.0), "LM Studio"),
+    ]
+    assert lines == [
+        "Loading the model big, please wait.",
+        "Loading big: 10 s elapsed; the last load took 20 s.",
+        "Model big loaded in 21 s.",
+    ]

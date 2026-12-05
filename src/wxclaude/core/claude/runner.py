@@ -2,8 +2,12 @@
 
 One process per message. Its input is ``stream-json``: the prompt is one JSON line, and stdin stays
 open while Claude works so the answers to its permission questions can be written (the CLI is
-started with ``--permission-prompt-tool stdio``); stdin is closed when the result line has been
-read, which ends the process. Three threads read and supervise it, so the interface never waits:
+started with ``--permission-prompt-tool stdio``), and so can messages the user adds while Claude
+answers (``add_message``). The CLI tells when it takes a message (``--replay-user-messages``): one
+added during an action reaches Claude with the result of that action, one added after the last
+action is answered once the answer ends, with a result line of its own. stdin is closed when a
+result line has been read and every added message was taken, which ends the process. Three threads
+read and supervise it, so the interface never waits:
 one reads stdout (the ``stream-json`` lines), one reads stderr, and one writes the prompt, waits for
 the end of the process and sends the last event (``TurnEnded``). The callback ``on_event`` is called
 from those threads; the interface must hand the event over to its own thread (``wx.CallAfter``).
@@ -25,8 +29,8 @@ from wxclaude.core.claude.claude_locations import installed_claude
 from wxclaude.core.claude.cmd_shim import resolve_shim
 from wxclaude.core.claude.events import (
     GaugesRead,
-    ModelLoading,
     PermissionRequest,
+    PromptTaken,
     RateWindow,
     RunEvent,
     TurnEnded,
@@ -41,6 +45,7 @@ from wxclaude.core.claude.launch import (
     replaced_system_prompt,
     sends_effort,
 )
+from wxclaude.core.claude.load_watch import LoadTimes, prepare_model
 from wxclaude.core.claude.permission_channel import (
     DEFAULT_HOOK_TIMEOUT_SECONDS,
     STDIO,
@@ -49,6 +54,7 @@ from wxclaude.core.claude.permission_channel import (
 )
 from wxclaude.core.claude.process_input import ProcessInput
 from wxclaude.core.claude.questions import answered_input
+from wxclaude.core.claude.running_message import RunningMessage, user_line
 from wxclaude.core.claude.sdk_run import SdkRun, sdk_available
 from wxclaude.core.claude.stream import parse_stream_line
 from wxclaude.core.claude.subagents import subagents_argument
@@ -58,7 +64,6 @@ from wxclaude.core.config.model_loading import LoadingMethod, loading_method
 from wxclaude.core.config.providers import Provider
 from wxclaude.core.errors import (
     ClaudeNotFoundError,
-    ModelLoadError,
     RunnerError,
     StreamParseError,
 )
@@ -136,6 +141,7 @@ def build_arguments(request: RunRequest, channel: PermissionChannel) -> list[str
         "--output-format",
         "stream-json",
         "--verbose",
+        "--replay-user-messages",  # PromptTaken: when an added message reaches Claude
         *channel.arguments(),
         *(RESTRICTED_ARGUMENTS if request.restricted else ()),
         *settings_arguments(*parts),
@@ -180,20 +186,6 @@ def find_claude(path: str = "") -> list[str]:
     return resolve_shim(found) or [found]
 
 
-@dataclass(slots=True)
-class _Run:
-    """What one message needs while it runs: its process, what it says and what it prints."""
-
-    process: subprocess.Popen[str]
-    stdin: ProcessInput
-    channel: PermissionChannel
-    prompt: str
-    on_event: Callable[[RunEvent], None]
-    diagnostics: list[str] = field(default_factory=list)  # lines that are not stream lines
-    stderr_lines: list[str] = field(default_factory=list)
-    readers: list[threading.Thread] = field(default_factory=list)
-
-
 class ClaudeRunner:
     """Runs one message at a time. ``command`` replaces the ``claude`` executable (tests)."""
 
@@ -203,9 +195,11 @@ class ClaudeRunner:
         self.permission_channel = STDIO  # how the permission questions travel, per message
         self.hook_timeout_seconds = DEFAULT_HOOK_TIMEOUT_SECONDS  # the CLI's wait, hook channel
         self._process: subprocess.Popen[str] | None = None
+        self._run: RunningMessage | None = None  # the message being answered by the CLI
         self._channel: PermissionChannel | None = None
         self._sdk: SdkRun | None = None  # a message sent through the Agent SDK (``sdk_run``)
         self._preparing = False  # the model of a message is being loaded (``model_loading``)
+        self.times = LoadTimes()  # how long the models took to load (``load_watch``)
         self._interrupted = False
         self._lock = threading.Lock()
 
@@ -265,17 +259,7 @@ class ClaudeRunner:
     ) -> None:
         """Load the model of ``request`` on the server of ``provider``, then start the message. A
         failure, or an interruption meanwhile, ends the message without starting the CLI."""
-        failure = ""
-        try:
-            method.prepare(
-                provider.base_url,
-                request.agent.model or "",
-                provider.context_length,
-                lambda action, models: on_event(ModelLoading(action, tuple(models))),
-                command=provider.server_command,
-            )
-        except ModelLoadError as error:
-            failure = str(error)
+        failure = prepare_model(method, provider, request.agent.model or "", on_event, self.times)
         with self._lock:
             self._preparing = False
             interrupted = self._interrupted
@@ -300,13 +284,11 @@ class ClaudeRunner:
         except RunnerError:
             channel.close()  # a hook server was started for nothing
             raise
-        run = _Run(process, stdin, channel, request.prompt, on_event)
+        run = RunningMessage(process, stdin, channel, request.prompt, on_event)
+        with self._lock:
+            self._run = run
         run.readers = [
-            threading.Thread(
-                target=self._read_stdout,
-                args=(process.stdout, stdin, on_event, run.diagnostics),
-                daemon=True,
-            ),
+            threading.Thread(target=self._read_stdout, args=(process.stdout, run), daemon=True),
             threading.Thread(
                 target=self._read_stderr, args=(process.stderr, run.stderr_lines), daemon=True
             ),
@@ -458,6 +440,23 @@ class ClaudeRunner:
         """Refuse the tool of ``request``; ``message`` is what Claude is told (the explanation)."""
         self._answer(request, {"behavior": "deny", "message": message})
 
+    @property
+    def can_add_message(self) -> bool:
+        """Can a message be added to the one being answered? Only once the CLI runs (not while
+        the model is loaded, nor through the Agent SDK), and until its input is closed."""
+        with self._lock:
+            run = self._run
+        return run is not None and not run.stdin.closed
+
+    def add_message(self, text: str) -> None:
+        """Give Claude ``text`` while it answers: it reads it after its current action, or answers
+        it once its answer ends. Raises ``RunnerError`` if no answer can take it any more."""
+        with self._lock:
+            run = self._run
+        if run is None:
+            raise RunnerError("Claude is not answering.")
+        run.add(text)
+
     def _answer(self, request: PermissionRequest, body: dict[str, object]) -> None:
         with self._lock:
             channel: PermissionChannel | SdkRun | None = self._channel or self._sdk
@@ -479,32 +478,29 @@ class ClaudeRunner:
             kill_tree(process)
 
     @staticmethod
-    def _read_stdout(
-        stream: IO[str] | None,
-        stdin: ProcessInput,
-        on_event: Callable[[RunEvent], None],
-        diagnostics: list[str],
-    ) -> None:
+    def _read_stdout(stream: IO[str] | None, run: RunningMessage) -> None:
         for line in stream or ():
             if not line.strip():
                 continue
             try:
                 events = parse_stream_line(line)
             except StreamParseError as error:
-                diagnostics.append(str(error))
+                run.diagnostics.append(str(error))
                 continue
             for event in events:
-                on_event(event)
+                if isinstance(event, PromptTaken):
+                    run.taken(event.text)
+                run.on_event(event)
                 if isinstance(event, TurnResult):
-                    stdin.close()  # nothing more to say: the CLI can end
+                    run.result_read()  # the CLI ends, unless an added message waits
 
     @staticmethod
     def _read_stderr(stream: IO[str] | None, lines: list[str]) -> None:
         lines.extend(stream or ())
 
-    def _supervise(self, run: _Run) -> None:
+    def _supervise(self, run: RunningMessage) -> None:
         try:
-            run.stdin.write({"type": "user", "message": {"role": "user", "content": run.prompt}})
+            run.stdin.write(user_line(run.prompt))
         except RunnerError as error:  # the process ended before reading the prompt
             run.diagnostics.append(str(error))
         for reader in run.readers:
@@ -514,6 +510,7 @@ class ClaudeRunner:
         with self._lock:
             interrupted = self._interrupted
             self._process = None
+            self._run = None
             self._channel = None
         run.channel.close()
         stderr = "".join(run.stderr_lines).strip()

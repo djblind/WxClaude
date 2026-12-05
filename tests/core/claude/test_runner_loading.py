@@ -7,7 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from wxclaude.core.claude.events import ModelLoading, RunEvent, SessionInit, TurnEnded
+from wxclaude.core.claude.events import (
+    ModelLoaded,
+    ModelLoading,
+    RunEvent,
+    SessionInit,
+    TurnEnded,
+)
 from wxclaude.core.claude.launch import ProviderLaunch, provider_settings
 from wxclaude.core.claude.runner import ClaudeRunner, RunRequest
 from wxclaude.core.config.agents import Agent
@@ -104,8 +110,20 @@ def test_the_model_is_loaded_before_the_cli_starts(tmp_path: Path, loading: Fake
     ended = collector.wait()
     assert loading.asked == [("http://localhost:1234", "big", 131072)]
     assert collector.events[0] == ModelLoading(LOADING, ("big",))
+    assert isinstance(collector.events[1], ModelLoaded)
+    assert collector.events[1].model == "big"
     assert any(isinstance(event, SessionInit) for event in collector.events)
     assert ended.exit_code == 0
+
+
+def test_the_time_of_the_load_is_kept_for_the_next_one(
+    tmp_path: Path, loading: FakeLoading
+) -> None:
+    runner = _runner()
+    collector = Collector()
+    runner.start(_request(tmp_path), collector)
+    collector.wait()
+    assert runner.times.last("lm/big") is not None
 
 
 def test_a_model_that_cannot_be_loaded_ends_the_message(

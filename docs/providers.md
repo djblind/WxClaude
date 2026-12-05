@@ -38,7 +38,7 @@ changed or deleted. The others are defined by the user, once for the application
 | `name` | At most 15 characters. |
 | `tiers` | Four model names, each at most 64 characters (an identifier sent to the server, so never cut; the field stops there), from the smallest to the largest (small, medium, large, largest), sent as they are to the server (the CLI accepts any name). Same ranks as the models of Claude. An empty one takes the weakest model given, so none is empty; one name is enough. They give the models offered in the Agent dialog (each once) and the aliases: the first three answer to `haiku`, `sonnet` and `opus` (the CLI variables `ANTHROPIC_DEFAULT_*_MODEL`); the fourth has no alias (no variable is known for `fable`). |
 | `send_effort` | Whether `--effort` is passed. On by default; a server that refuses it turns it off. |
-| `env` | The variables of the CLI this provider sets, from a **closed list** (`core/config/provider_variables.py`): `API_TIMEOUT_MS` (how long the CLI waits for the server, in milliseconds), `CLAUDE_CODE_MAX_CONTEXT_TOKENS` (the size of the context window the CLI assumes), `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (how full the context gets before it is compacted) and `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (the most tokens of an answer). They describe the server and its model; what depends on the folder (`BASH_MAX_OUTPUT_LENGTH`, `CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS`) is set in the workspace settings, tab *Environment variables*. Whole numbers above zero; an empty value means not set. They go in the inline `--settings` with the address and the aliases, so they apply only to this provider and also in a restricted folder (the files of the project are not read there). A name outside the list is never sent, so a provider cannot redefine its address or its key. A slow local server needs a long `API_TIMEOUT_MS`; Ollama needs a context of 64K or more (see "Measured with a local server"). |
+| `env` | The variables of the CLI this provider sets, from a **closed list** (`core/config/provider_variables.py`): `API_TIMEOUT_MS` (how long the CLI waits for the server, in milliseconds), `CLAUDE_STREAM_IDLE_TIMEOUT_MS` (how long the CLI waits without any data from the server before it gives up the answer: 5 minutes by default, which is also the minimum), `BASH_DEFAULT_TIMEOUT_MS` and `BASH_MAX_TIMEOUT_MS` (the time of a command when the model gives none, 2 minutes by default, and the longest it may give, 10 minutes), `CLAUDE_CODE_MAX_CONTEXT_TOKENS` (the size of the context window the CLI assumes), `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (how full the context gets before it is compacted) and `CLAUDE_CODE_MAX_OUTPUT_TOKENS` (the most tokens of an answer). They describe the server and its model; what depends on the folder (`BASH_MAX_OUTPUT_LENGTH`, `CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS`) is set in the workspace settings, tab *Environment variables*. Whole numbers above zero; an empty value means not set. They go in the inline `--settings` with the address and the aliases, so they apply only to this provider and also in a restricted folder (the files of the project are not read there). A name outside the list is never sent, so a provider cannot redefine its address or its key. A slow local server needs a long `API_TIMEOUT_MS` and `CLAUDE_STREAM_IDLE_TIMEOUT_MS` (reading a long context can take minutes before the first word), and a model that works alone for hours long command times; the times of a command are in this list rather than the workspace settings so that Claude keeps the limits of the CLI while a local model has none; Ollama needs a context of 64K or more (see "Measured with a local server"). |
 | `engine` | How a message reaches it: `cli` (Claude Code started by WxClaude, the default) or `agent_sdk` (the Claude Agent SDK, paid by the API credits of a plan; it needs a key saved by WxClaude). See `agent-sdk.md`. |
 | `models_method`, `credit_method` | How to ask the server for its models and for its credit ("The data of a server" below). |
 | `own_instructions` | Off by default. On, the model is given the instructions of WxClaude in place of the system prompt of Claude Code ("Own instructions" below). Form: check box *WxClaude's instructions instead of Claude Code's*. |
@@ -278,7 +278,13 @@ Agent SDK engine, and Claude is never concerned.
    models are unloaded (`POST /api/v1/models/unload` with `instance_id`), as the scripts always did.
 4. `POST /api/v1/models/load` with `model`, `parallel` 1 and `context_length` when set (15 minutes at
    most). The API refuses `identifier`, `gpu` and `ttl` (`unrecognized_keys`): the model is known by its
-   key, and its other settings are those saved in LM Studio for it.
+   key, and its other settings are those saved in LM Studio for it. The API answers only once the model
+   is loaded: neither it, nor its list of models, nor `lms ps` tells how far it is (checked 2026-12-05,
+   LM Studio 0.4, runtime 2.86.0). So when the address is on this computer (`localhost`, `127.0.0.1`,
+   `[::1]`) and `lms` is found, the model is loaded with `lms load <model> --parallel 1 --yes
+   --context-length <n>` instead (`core/config/lms_load.py`): the same settings, and a line it redraws,
+   `Loading <model> 45%`, also when its output is not a console. Its last line that is not the progress
+   is the reason of a failure. Without `lms`, the API loads it.
 
 **llama.cpp server** (`loading_method` `llama_server`), for a model that only `llama-server` reads
 (Inkling 2 Mini, measured 2026-11-21: LM Studio does not know its architecture). The provider holds
@@ -300,7 +306,16 @@ started for it, an error ignored (nobody is left to tell). A model the user load
 WxClaude never used stays loaded.
 
 This runs in the thread of the message (`ClaudeRunner._prepare`): the interface says *Not enough memory:
-unloading …* and *Loading the model …, please wait* (progress announcements), Interrupt stops the
+unloading …* and *Loading the model …, please wait* (progress announcements). Then, every 10 seconds
+while the model loads (`core/claude/load_watch.py`), how far it is: with `lms load`, *Loading big: 45 %,
+12 s elapsed, about 15 s left* (the time left is the time spent times what is left over what is
+done); otherwise the time spent and the time the last load of the same model took, *Loading big: 12 s
+elapsed; the last load took 20 s*, or only the time spent the first time. These lines are frequent
+progress (spoken at most every 5 seconds, `ui/run_view.py`). Once it is loaded, *Model big loaded in
+23 s.* The time of each load that worked is kept by provider and model (`provider-id/model`) in
+`load_times.json`, next to the settings; a file that cannot be written keeps the time for the
+session only. A model already loaded, or a server that already answers, says nothing. All these lines
+also go to the Activity field. Interrupt stops the
 message before the CLI starts (a load already asked of LM Studio goes on), and a failure ends the
 message with its reason (`ModelLoadError`). Since the CLI asks for `haiku` by itself for small tasks, a
 provider that loads its models has its three aliases on the model of the message: the server is never

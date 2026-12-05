@@ -107,6 +107,41 @@ def test_tools_results_and_thinking_are_kept_as_details(tmp_path: Path) -> None:
     assert [(t.name, t.result, t.is_error) for t in answer.tools] == [("Read", "data", False)]
 
 
+def _queued(text: str, mode: str = "prompt") -> dict[str, object]:
+    """A message added while Claude answered, read with the result of an action (CLI 2.1.321)."""
+    attachment = {"type": "queued_command", "prompt": text, "commandMode": mode}
+    return {"type": "attachment", "uuid": f"q-{text}", "attachment": attachment}
+
+
+def test_a_message_added_during_an_action_is_a_prompt_and_the_tools_stay_with_the_answer(
+    tmp_path: Path,
+) -> None:
+    tool: dict[str, object] = {"type": "tool_use", "id": "t1", "name": "Bash", "input": {}}
+    result = {"type": "tool_result", "tool_use_id": "t1", "content": "ok"}
+    other = {"type": "attachment", "attachment": {"type": "date", "date": "2026-12-01"}}
+    session = read_session(
+        _write(
+            tmp_path / "s.jsonl",
+            [
+                _user("Look", "u1"),
+                _assistant([tool], "a1"),
+                _user([result], "u2"),
+                _queued("In the other folder"),
+                _queued("<task-notification>done</task-notification>"),
+                _queued("/compact", mode="slash"),
+                other,
+                _assistant([_text("Found it")], "a2"),
+            ],
+        )
+    )
+    assert [(m.role, m.text) for m in session.messages] == [
+        (Role.USER, "Look"),
+        (Role.USER, "In the other folder"),
+        (Role.ASSISTANT, "Found it"),
+    ]
+    assert [t.name for t in session.messages[2].tools] == ["Bash"]
+
+
 def test_trailing_tools_belong_to_the_last_answer(tmp_path: Path) -> None:
     tool: dict[str, object] = {"type": "tool_use", "id": "t1", "name": "Bash", "input": {}}
     session = read_session(

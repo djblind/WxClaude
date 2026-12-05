@@ -19,6 +19,7 @@ from wxclaude.core.claude.events import (
     ContextSize,
     PermissionExpired,
     PermissionRequest,
+    PromptTaken,
     RateLimit,
     RunEvent,
     SessionInit,
@@ -185,6 +186,7 @@ class RunPresenter:
         self._turn_conversation = ""  # the conversation the message belongs to
         self._turn_mode = ""  # the permission mode the CLI was given for the message
         self._turn_masked = False  # the credentials are hidden from the tools: mode forced
+        self._added: list[str] = []  # messages added while Claude answers, not read yet
         self._progress = ProgressAnnouncer(
             view,
             shared.files,
@@ -248,6 +250,7 @@ class RunPresenter:
         self._turn_result = None
         self._refused = None
         self._turn_model = ""
+        self._added = []
         self._turn_conversation = request.session_id
         self._turn_mode = self._requests.mode_sent(agent)
         self._turn_masked = provider is not None and provider.active and provider.scrub
@@ -260,6 +263,28 @@ class RunPresenter:
         self._links.state_changed()
         self._view.append_message(Message(self._local_id(), Role.USER, text))
         self._progress.show(Progress(Announce.CLAUDE_THINKING))
+        return True
+
+    @property
+    def can_add(self) -> bool:
+        """Can a message be added to the one being answered? (``ClaudeRunner.add_message``)"""
+        return self._busy and self.runner.can_add_message
+
+    def add(self, text: str) -> bool:
+        """Give ``text`` to Claude while it answers; False (with the error shown) if it cannot
+        take it any more."""
+        try:
+            self.runner.add_message(text)
+        except RunnerError as error:
+            self._view.show_error(
+                _("{name} cannot take this message.\n{error}").format(
+                    name=self._speaker, error=error
+                )
+            )
+            return False
+        self._added.append(text)
+        self._view.append_message(Message(self._local_id(), Role.USER, text))
+        self._say(Announce.MESSAGE_ADDED)
         return True
 
     def interrupt(self) -> None:
@@ -317,7 +342,7 @@ class RunPresenter:
         elif isinstance(event, RateLimit):
             self._usage.record_rate_limit(event, datetime.now())
             self._gauges.alert(event.windows)
-        elif isinstance(event, SessionInit | TurnResult):
+        elif isinstance(event, SessionInit | TurnResult | PromptTaken):
             self._on_turn_data(event)
         elif isinstance(event, ContextSize | Compacted):
             self._on_size(event)
@@ -328,6 +353,12 @@ class RunPresenter:
         progress = progress_for(event)
         if progress is not None:
             self._progress.show(progress)
+
+    def _on_taken(self, event: PromptTaken) -> None:
+        """The CLI took a message: an added one is said (the prompt of the run is not)."""
+        if event.text in self._added:
+            self._added.remove(event.text)
+            self._say(Announce.MESSAGE_TAKEN)
 
     def _on_size(self, event: ContextSize | Compacted) -> None:
         """The size of the conversation, told by an answer or by a compaction (which is said)."""
@@ -380,12 +411,16 @@ class RunPresenter:
             return
         self._progress.announce(retry_progress(event))
 
-    def _on_turn_data(self, event: SessionInit | TurnResult) -> None:
-        """What the CLI tells about the message: the model that really answers, then its result
-        (the usage and the statistics of the workspace)."""
+    def _on_turn_data(self, event: SessionInit | TurnResult | PromptTaken) -> None:
+        """What the CLI tells about the message: the model that really answers, the messages it
+        takes, then its result (the usage and the statistics of the workspace)."""
+        if isinstance(event, PromptTaken):
+            self._on_taken(event)
+            return
         if isinstance(event, SessionInit):
+            if not self._turn_model:  # an added message answered after: the same start again
+                self._progress.announce_start(event, self._turn_mode, masked=self._turn_masked)
             self._turn_model = event.model
-            self._progress.announce_start(event, self._turn_mode, masked=self._turn_masked)
             return
         result = event
         self._turn_result = result

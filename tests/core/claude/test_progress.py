@@ -5,7 +5,9 @@ from wxclaude.core.claude.events import (
     AssistantText,
     Compacted,
     McpServer,
+    ModelLoaded,
     ModelLoading,
+    ModelLoadProgress,
     PermissionDenied,
     SessionInit,
     Thinking,
@@ -167,3 +169,20 @@ def test_the_loading_of_a_model_is_said() -> None:
     assert unloading == Progress(Announce.MODEL_UNLOADING, {"models": "small, medium"})
     loading = progress_for(ModelLoading("load", ("big",)))
     assert loading == Progress(Announce.MODEL_LOADING, {"models": "big"})
+
+
+def test_how_far_the_loading_is_is_said_as_well_as_it_is_known() -> None:
+    known = progress_for(ModelLoadProgress("big", 12.0, 30.0, 40))
+    assert known == Progress(
+        Announce.MODEL_LOAD_PERCENT,
+        {"model": "big", "elapsed": "12 s", "percent": 40, "left": "18 s"},
+    )
+    remembered = progress_for(ModelLoadProgress("big", 75.0, 80.0))
+    assert remembered == Progress(
+        Announce.MODEL_LOAD_EXPECTED,
+        {"model": "big", "elapsed": "1 min 15 s", "expected": "1 min 20 s"},
+    )
+    first = progress_for(ModelLoadProgress("big", 10.0, None, 0))
+    assert first == Progress(Announce.MODEL_LOAD_ELAPSED, {"model": "big", "elapsed": "10 s"})
+    loaded = progress_for(ModelLoaded("big", 23.4))
+    assert loaded == Progress(Announce.MODEL_LOADED, {"model": "big", "seconds": "23 s"})

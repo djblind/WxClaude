@@ -25,6 +25,9 @@ _FREQUENT = frozenset(
         Announce.CLAUDE_USING_TOOL_ON,
         Announce.CLAUDE_USING_TOOL_TO_RUN,
         Announce.CLAUDE_ANSWERING,
+        Announce.MODEL_LOAD_PERCENT,
+        Announce.MODEL_LOAD_EXPECTED,
+        Announce.MODEL_LOAD_ELAPSED,
     }
 )
 

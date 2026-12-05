@@ -15,6 +15,12 @@ class ProcessInput:
         self._lock = threading.Lock()
         self._closed = stream is None
 
+    @property
+    def closed(self) -> bool:
+        """Is the input closed? Nothing can be written any more."""
+        with self._lock:
+            return self._closed
+
     def write(self, entry: dict[str, object]) -> None:
         """Write ``entry`` as a line; raises ``RunnerError`` if the input is closed or broken."""
         with self._lock:
